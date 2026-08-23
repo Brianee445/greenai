@@ -241,11 +241,39 @@ export const getConversationHistory = (conversationId?: string): ConversationMes
   }
 };
 
-export const searchConversations = (query: string, limit: number = 10): ConversationMessage[] => {
+// FIXED: previously always searched across every conversation ever stored
+// (getConversationHistory() with no id), regardless of which chat the user
+// was actually in. A short, low-content message like "More" would then
+// spuriously score-match unrelated old conversations purely from shared
+// common words, and that unrelated content got injected into the prompt
+// as if it were relevant - this is what caused GREEN AI to answer about a
+// completely different topic than the one being discussed.
+//
+// Two changes:
+//   1. `conversationId`, when provided, scopes the search to just that
+//      conversation - "relevant memory" should mean "relevant to THIS
+//      chat" by default, not "relevant to anything you've ever said".
+//   2. The relevance bar is raised from `score > 0` (any trivial overlap
+//      qualifies) to a real minimum (MIN_RELEVANCE_SCORE) - a single
+//      common word appearing once was previously enough to match.
+const MIN_RELEVANCE_SCORE = 8;
+
+export const searchConversations = (
+  query: string,
+  limit: number = 10,
+  conversationId?: string
+): ConversationMessage[] => {
   try {
-    const conversations = getConversationHistory();
-    const lowerQuery = query.toLowerCase();
-    
+    const conversations = getConversationHistory(conversationId);
+    const lowerQuery = query.toLowerCase().trim();
+
+    // Very short or low-signal queries ("more", "ok", "yes", "hi") have
+    // nothing meaningful to search on - returning nothing is the correct,
+    // safe behavior rather than falling back to matching on noise.
+    const queryWords = lowerQuery.split(/\s+/).filter(Boolean);
+    const hasSignal = queryWords.some(w => w.length > 3);
+    if (!hasSignal) return [];
+
     const scored = conversations.map(conv => {
       let score = 0;
       const searchText = (conv.userMessage + ' ' + conv.aiResponse).toLowerCase();
@@ -253,9 +281,10 @@ export const searchConversations = (query: string, limit: number = 10): Conversa
       // Exact phrase match
       if (searchText.includes(lowerQuery)) score += 10;
       
-      // Keyword matches
-      const queryWords = lowerQuery.split(' ');
+      // Keyword matches - only count words with real signal (length > 3),
+      // so short connector/filler words can't accumulate score on their own.
       queryWords.forEach(word => {
+        if (word.length <= 3) return;
         if (searchText.includes(word)) score += 2;
         if (conv.keywords.includes(word)) score += 3;
       });
@@ -265,14 +294,16 @@ export const searchConversations = (query: string, limit: number = 10): Conversa
         if (lowerQuery.includes(topic)) score += 5;
       });
       
-      // Importance bonus
-      score += conv.importance * 0.5;
+      // Importance bonus - capped low relative to real match signal above,
+      // so a conversation can't qualify on importance alone with no actual
+      // textual relevance to the query.
+      score += conv.importance * 0.3;
       
       return { ...conv, score };
     });
     
     return scored
-      .filter(conv => conv.score > 0)
+      .filter(conv => conv.score >= MIN_RELEVANCE_SCORE)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
   } catch (error) {
@@ -281,8 +312,12 @@ export const searchConversations = (query: string, limit: number = 10): Conversa
   }
 };
 
-export const getRelevantMemories = (query: string, limit: number = 5): ConversationMessage[] => {
-  return searchConversations(query, limit);
+export const getRelevantMemories = (
+  query: string,
+  limit: number = 5,
+  conversationId?: string
+): ConversationMessage[] => {
+  return searchConversations(query, limit, conversationId);
 };
 
 export const getMemoriesByTopic = (topic: string, limit: number = 10): ConversationMessage[] => {
