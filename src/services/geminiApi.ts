@@ -388,8 +388,13 @@ const processMessage = async (
       /\b(?:remind me|what was that again|tell me again)\b/i.test(message);
 
     if (isAskingForMoreInfo && conversationHistory.length > 0) {
-      const relevantMemories = getRelevantMemories(message, 3);
-      const searchResults    = searchConversations(message).slice(0, 3);
+      // FIXED: both calls below previously searched across the user's
+      // entire conversation history (no conversationId passed), which is
+      // how an unrelated old conversation could get pulled into the
+      // prompt for a message like "More" in a totally different chat.
+      // Now scoped to the current conversation only.
+      const relevantMemories = getRelevantMemories(message, 3, conversationId);
+      const searchResults    = searchConversations(message, 10, conversationId).slice(0, 3);
       const allRelevant      = [...relevantMemories, ...searchResults]
         .filter((item, index, self) => index === self.findIndex(t => t.id === item.id))
         .slice(0, 3);
@@ -440,7 +445,11 @@ const processMessage = async (
       if (conversationContext) contextPrompt += `\n\n${conversationContext}\nCurrent message:`;
     }
 
-    const relevantMemories = getRelevantMemories(message, 2);
+    // FIXED: previously searched the user's entire history with no
+    // conversationId, same issue as the isAskingForMoreInfo block above -
+    // this runs on nearly every ordinary message, so it was the main
+    // source of unrelated context leaking into unrelated chats.
+    const relevantMemories = getRelevantMemories(message, 2, conversationId);
     if (relevantMemories.length > 0 && !isAskingForRecords) {
       const memoryContext = relevantMemories.map(mem =>
         `Relevant memory: ${mem.messageType === 'user' ? '"' + mem.userMessage + '"' : '"' + mem.aiResponse + '"'}`
