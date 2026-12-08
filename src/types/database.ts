@@ -287,6 +287,27 @@ export interface UpdateMessageRow {
   metadata?: Record<string, unknown>;
 }
 
+export interface UserMemoryRow {
+  user_id: string;
+  project_topic: string;
+  department: string;
+  supervisor_style: string;
+  writing_style: string;
+  notes: string[];
+  updated_at: string;
+}
+
+export interface AgentRunRow {
+  id: string;
+  user_id: string;
+  task: string;
+  status: 'running' | 'awaiting_approval' | 'done' | 'error';
+  result_text: string | null;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -339,6 +360,16 @@ export interface Database {
         Row: FileUpload;
         Insert: Omit<FileUpload, 'id' | 'uploaded_at'>;
         Update: Partial<Omit<FileUpload, 'id'>>;
+      };
+      user_memory: {
+        Row: UserMemoryRow;
+        Insert: Partial<UserMemoryRow> & { user_id: string };
+        Update: Partial<UserMemoryRow>;
+      };
+      agent_runs: {
+        Row: AgentRunRow;
+        Insert: never;
+        Update: never;
       };
       conversations: {
         Row: ConversationRow;

@@ -21,3 +21,29 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 - Real now: Humanize (rewrite via existing edge function, readability stats only), Memory and Project (stored locally), Connect toggles for built-in tools
 - Preview only: Agent run (scripted sample, labelled), Research results, OAuth connectors ("Connect" shows a not-available note)
 - Classic chat kept at `/chat`; `/companion` is the same chat forced into companion mode. It still has its old inner styling.
+
+---
+
+# Step 4 – Agent loop
+
+## What it does
+`supabase/functions/v1-agent-run` runs Gemini function-calling with server-side tools and streams progress (SSE) to the Agent screen.
+- Tools: `set_plan`, `web_search` (web or scholar, real source links from Google grounding), `get_memory`, `save_memory`, `draft_message`
+- `draft_message` pauses the run for approval. Approve / Edit / Decline resume it. It only saves a copyable draft; nothing is sent (no Gmail/WhatsApp connector yet)
+- The agent is told which apps are not connected and not to pretend otherwise
+- Signed-in users only. One run costs one daily chat message (resuming is free). Plan picks the model (free: gx-1.5, paid: gx-2.0). Max 8 model turns per run
+- Run state lives in `agent_runs`, written only by the function (service role), so a client cannot forge the transcript or the pending approval
+
+## Deploy
+1. Run migration `supabase/migrations/00019_create_agent_tables.sql` (`supabase db push`)
+2. Deploy the function (your GitHub Action deploys everything under `supabase/functions` on push to main). Secrets needed: `GEMINI_API_KEY`, `SB_URL`, `SB_SERVICE_ROLE_KEY` (already used by your other functions)
+3. Redirect URLs for Google sign-in: `https://<your-site>/agent` and `http://localhost:5173/agent`
+
+## Also changed
+- Memory screen now saves to Supabase (`user_memory`) when signed in; guests stay on the device. The agent reads it
+- Built-in tools (PDF, search, image) are on by default; the Connect screen toggles them. Turning "Web and Scholar search" off disables `web_search`
+- Agent screen: real run view, sources list, draft cards, stop button, retry. Guests get the sign-in prompt
+
+## Tested / not tested
+- Tested: the function's loop, approval pause/resume, double-resume guard, decline, memory write, step cap and quota/charge-once logic, against a scripted fake Gemini and fake database (all passed)
+- Not tested: real Gemini calls, real Supabase, the browser UI, `npm run build`

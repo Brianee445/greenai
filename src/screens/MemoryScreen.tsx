@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PrimaryButton, OutlineButton, Screen, ScreenHeader } from '../shell/ui';
 import { AccountMenu } from '../shell/AccountMenu';
 import { useUserMemory, type UserMemory } from '../memory/useUserMemory';
@@ -12,19 +12,25 @@ const FIELDS: { key: keyof UserMemory; label: string; placeholder: string }[] = 
 ];
 
 export function MemoryScreen() {
-  const { memory, save, clear } = useUserMemory();
+  const { memory, loaded, save, clear } = useUserMemory();
   const [draft, setDraft] = useState<UserMemory>(memory);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<'idle' | 'ok' | 'failed'>('idle');
 
-  const onSave = () => {
-    save(draft);
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 1800);
+  // Fill the form once the saved copy has loaded
+  useEffect(() => {
+    if (loaded) setDraft(memory);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
+
+  const onSave = async () => {
+    const ok = await save(draft);
+    setSaved(ok ? 'ok' : 'failed');
+    window.setTimeout(() => setSaved('idle'), 2200);
   };
 
-  const onClear = () => {
-    if (!window.confirm('Clear everything Green AI remembers about you on this device?')) return;
-    clear();
+  const onClear = async () => {
+    if (!window.confirm('Clear everything Green AI remembers about you?')) return;
+    await clear();
     clearConversationMemory();
     setDraft({ projectTopic: '', department: '', supervisorStyle: '', writingStyle: '' });
   };
@@ -44,7 +50,7 @@ export function MemoryScreen() {
             />
           </label>
         ))}
-        <PrimaryButton onClick={onSave}>{saved ? 'Saved' : 'Save memory'}</PrimaryButton>
+        <PrimaryButton onClick={onSave}>{saved === 'ok' ? 'Saved' : saved === 'failed' ? 'Could not save. Try again' : 'Save memory'}</PrimaryButton>
         <OutlineButton className="h-14 w-full" onClick={onClear}>
           Clear all memory
         </OutlineButton>

@@ -4,9 +4,11 @@ import type { ApprovalRequest } from './types';
 export function ApprovalCard({
   request,
   onApprove,
+  onDecline,
 }: {
   request: ApprovalRequest;
   onApprove: (draft: string | undefined) => void;
+  onDecline: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(request.draft ?? '');
@@ -43,6 +45,9 @@ export function ApprovalCard({
             {editing ? 'Done editing' : 'Edit draft'}
           </button>
         )}
+        <button type="button" onClick={onDecline} className="h-12 rounded-full px-4 text-sm font-medium text-muted transition hover:text-fg">
+          Decline
+        </button>
       </div>
     </div>
   );

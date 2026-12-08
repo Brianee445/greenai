@@ -23,6 +23,8 @@ export const CONNECTORS: ConnectorDef[] = [
 
 const KEY = 'greenai-enabled-tools';
 
+const DEFAULT_ENABLED = ['pdf', 'search', 'image'];
+
 export function readEnabledTools(): string[] {
   try {
     const raw = window.localStorage.getItem(KEY);
@@ -33,7 +35,7 @@ export function readEnabledTools(): string[] {
   } catch {
     /* ignore */
   }
-  return [];
+  return [...DEFAULT_ENABLED];
 }
 
 export function writeEnabledTools(ids: string[]): void {

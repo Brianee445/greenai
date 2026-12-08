@@ -1,7 +1,9 @@
-import { BookOpen, Calendar, Check, FileText, Globe, Image, Loader2, Mail, Search, StickyNote, X, type LucideIcon } from 'lucide-react';
+import { BookOpen, Brain, Calendar, Check, FileText, Globe, Image, Loader2, Mail, PenLine, Search, StickyNote, X, type LucideIcon } from 'lucide-react';
 import type { AgentStep, ToolId } from './types';
 
 const TOOL_ICON: Record<ToolId, LucideIcon> = {
+  memory: Brain,
+  draft: PenLine,
   gmail: Mail,
   docs: FileText,
   scholar: Search,
