@@ -46,6 +46,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return authService.signIn(email, password);
   }, []);
 
+  const signInWithGoogle = useCallback(async () => {
+    await authService.signInWithGoogle();
+  }, []);
+
   const signOut = useCallback(async () => {
     await authService.signOut();
     setUser(null);
@@ -75,12 +79,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: !!user && !!session,
       signUp,
       signIn,
+      signInWithGoogle,
       signOut,
       forgotPassword,
       resetPassword,
       refreshSession,
     }),
-    [user, session, loading, signUp, signIn, signOut, forgotPassword, resetPassword, refreshSession]
+    [user, session, loading, signUp, signIn, signInWithGoogle, signOut, forgotPassword, resetPassword, refreshSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

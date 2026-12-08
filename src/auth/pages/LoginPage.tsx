@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';
+import { AuthField, AuthSubmit, GoogleButton, OrDivider } from '../components/AuthControls';
 import { useAuth } from '../hooks/useAuth';
 import { signInSchema, type SignInInput } from '../utils/validation';
 import { getAuthErrorMessage } from '../utils/errors';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { signIn } = useAuth();
+  const { signIn, signInWithGoogle } = useAuth();
   const [form, setForm] = useState<SignInInput>({ email: '', password: '' });
   const [errors, setErrors] = useState<Partial<Record<keyof SignInInput, string>>>({});
   const [serverError, setServerError] = useState('');
@@ -17,6 +18,15 @@ export function LoginPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
     if (serverError) setServerError('');
+  };
+
+  const handleGoogle = async () => {
+    setServerError('');
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setServerError(getAuthErrorMessage(err));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -48,68 +58,48 @@ export function LoginPage() {
   };
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Sign in to your GREEN AI account">
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-1">
-            Email
-          </label>
-          <input
-            id="email"
-            type="email"
-            value={form.email}
-            onChange={(e) => handleChange('email', e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-gray-600 bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
-            placeholder="you@example.com"
-            autoComplete="email"
-          />
-          {errors.email && <p className="mt-1 text-sm text-red-400">{errors.email}</p>}
-        </div>
-
-        <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-300 mb-1">
-            Password
-          </label>
-          <input
-            id="password"
-            type="password"
-            value={form.password}
-            onChange={(e) => handleChange('password', e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-gray-600 bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
-            placeholder="Enter your password"
-            autoComplete="current-password"
-          />
-          {errors.password && <p className="mt-1 text-sm text-red-400">{errors.password}</p>}
-        </div>
+    <AuthLayout title="Welcome back" subtitle="Sign in to your Green AI account">
+      <GoogleButton onClick={handleGoogle} />
+      <OrDivider />
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <AuthField
+          id="email"
+          label="Email"
+          type="email"
+          value={form.email}
+          onChange={(e) => handleChange('email', e.target.value)}
+          placeholder="you@example.com"
+          autoComplete="email"
+          error={errors.email}
+        />
+        <AuthField
+          id="password"
+          label="Password"
+          type="password"
+          value={form.password}
+          onChange={(e) => handleChange('password', e.target.value)}
+          placeholder="Enter your password"
+          autoComplete="current-password"
+          error={errors.password}
+        />
 
         {serverError && (
-          <div className="p-3 rounded-lg bg-red-900/50 border border-red-800">
-            <p className="text-sm text-red-400">{serverError}</p>
+          <div className="rounded-xl border border-danger/30 bg-danger/10 p-3">
+            <p className="text-sm text-danger">{serverError}</p>
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-        >
-          {submitting ? (
-            <>
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              Signing in...
-            </>
-          ) : (
-            'Sign in'
-          )}
-        </button>
+        <AuthSubmit loading={submitting} loadingText="Signing in...">
+          Continue with email
+        </AuthSubmit>
 
-        <div className="text-center space-y-2">
-          <Link to="/forgot-password" className="text-sm text-emerald-500 hover:text-emerald-400 transition block">
+        <div className="space-y-2 pt-1 text-center">
+          <Link to="/forgot-password" className="block text-sm text-accent-ink transition hover:underline">
             Forgot your password?
           </Link>
-          <p className="text-sm text-gray-400">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-emerald-500 hover:text-emerald-400 transition">
+          <p className="text-sm text-muted">
+            Don&apos;t have an account?{' '}
+            <Link to="/register" className="text-accent-ink transition hover:underline">
               Sign up
             </Link>
           </p>

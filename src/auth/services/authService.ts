@@ -23,6 +23,15 @@ export const authService = {
     return data as { user: User | null; session: Session | null };
   },
 
+  async signInWithGoogle() {
+    // Requires the Google provider to be enabled in Supabase Auth settings.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/agent` },
+    });
+    if (error) throw error;
+  },
+
   async signOut() {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;

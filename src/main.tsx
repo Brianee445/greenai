@@ -26,11 +26,20 @@ import { SubscriptionDetailPage } from './admin/pages/SubscriptionDetailPage';
 import { UsagePage } from './admin/pages/UsagePage';
 import { ConversationsPage } from './admin/pages/ConversationsPage';
 import { ConversationDetailPage } from './admin/pages/ConversationDetailPage';
+import { ThemeProvider } from './theme/ThemeProvider';
+import { AppShell } from './shell/AppShell';
+import { AgentScreen } from './screens/AgentScreen';
+import { ProjectScreen } from './screens/ProjectScreen';
+import { HumanizeScreen } from './screens/HumanizeScreen';
+import { ResearchScreen } from './screens/ResearchScreen';
+import { ConnectScreen } from './screens/ConnectScreen';
+import { MemoryScreen } from './screens/MemoryScreen';
 import App from './App';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <ThemeProvider>
     <BrowserRouter>
       <AuthProvider>
         <AuthModalProvider>
@@ -42,7 +51,17 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/pricing" element={<PricingPage />} />
               <Route path="/billing" element={<BillingPage />} />
-              <Route path="/" element={<App />} />
+              <Route element={<AppShell />}>
+                <Route index element={<Navigate to="/agent" replace />} />
+                <Route path="agent" element={<AgentScreen />} />
+                <Route path="agent/project" element={<ProjectScreen />} />
+                <Route path="humanize" element={<HumanizeScreen />} />
+                <Route path="research" element={<ResearchScreen />} />
+                <Route path="companion" element={<App forceCompanion />} />
+                <Route path="chat" element={<App />} />
+                <Route path="connect" element={<ConnectScreen />} />
+                <Route path="memory" element={<MemoryScreen />} />
+              </Route>
               <Route path="/ops/login" element={<AdminLoginPage />} />
               <Route
                 path="/ops"
@@ -78,5 +97,6 @@ createRoot(document.getElementById('root')!).render(
         </AuthModalProvider>
       </AuthProvider>
     </BrowserRouter>
+    </ThemeProvider>
   </StrictMode>
 );

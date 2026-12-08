@@ -15,9 +15,11 @@ import { Message, AppSettings } from './types';
 import { checkQuota, recordUsage } from './subscriptions/services/api';
 import { useSubscriptionContext } from './subscriptions/providers/SubscriptionProvider';
 import { getAllowedModels } from './subscriptions/utils/quota';
+import { useTheme } from './theme/useTheme';
 
-export default function App() {
+export default function App({ forceCompanion = false }: { forceCompanion?: boolean }) {
   const { user, signOut } = useAuth();
+  const { isDark, setPreference } = useTheme();
   const { showAuthModal } = useAuthModal();
   const { plan } = useSubscriptionContext();
   const isAuthenticated = !!user;
@@ -65,6 +67,8 @@ export default function App() {
   const handleDeleteConversation = useCallback((id: string) => {
     handleDeleteConversationFromHook(id);
   }, [handleDeleteConversationFromHook]);
+
+  const companionMode = settings.companionMode || forceCompanion;
 
   const [isTyping, setIsTyping] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -217,7 +221,7 @@ export default function App() {
           settings.currentMode,
           settings.currentModel,
           currentConversationId,
-          settings.companionMode,
+          companionMode,
           settings.selectedLanguage,
           { ...settings.userProfile, email: '' },
           files,
@@ -318,10 +322,7 @@ export default function App() {
   const isEmptyChat = !Array.isArray(messages) || messages.length === 0;
 
   return (
-    <div
-      className="h-screen flex overflow-hidden"
-      style={{ backgroundColor: settings.darkMode ? '#212121' : '#ffffff' }}
-    >
+    <div className="h-full flex overflow-hidden bg-bg text-fg">
       {/* ── Sidebar ── */}
       <Sidebar
         isOpen={isSidebarOpen}
@@ -333,13 +334,13 @@ export default function App() {
             handleAuthRequired('view settings');
           }
         }}
-        onToggleDarkMode={() => setSettings({ ...settings, darkMode: !settings.darkMode })}
+        onToggleDarkMode={() => setPreference(isDark ? 'light' : 'dark')}
         conversations={Array.isArray(conversations) ? conversations : []}
         currentConversationId={currentConversationId}
         onSelectConversation={loadConversation}
         onDeleteConversation={handleDeleteConversation}
         onNewConversation={handleNewChat}
-        darkMode={settings.darkMode}
+        darkMode={isDark}
         userEmail={user?.email ?? ''}
         userName={settings.userProfile?.name}
         isAuthenticated={isAuthenticated}
@@ -353,8 +354,8 @@ export default function App() {
         <Header
           currentMode={settings.currentMode}
           currentModel={settings.currentModel}
-          darkMode={settings.darkMode}
-          companionMode={settings.companionMode}
+          darkMode={isDark}
+          companionMode={companionMode}
           selectedLanguage={settings.selectedLanguage}
           onSidebarToggle={() => setIsSidebarOpen(prev => !prev)}
           onNewChat={handleNewChat}
@@ -378,9 +379,9 @@ export default function App() {
             <ChatArea
               messages={messages}
               isTyping={isTyping}
-              darkMode={settings.darkMode}
+              darkMode={isDark}
               currentMode={settings.currentMode}
-              companionMode={settings.companionMode}
+              companionMode={companionMode}
               userProfile={{ ...settings.userProfile, email: '' }}
               onMessageReaction={handleMessageReaction}
               onEditImage={(imageUrl) => setPendingEditImage(imageUrl)}
@@ -391,11 +392,7 @@ export default function App() {
         {/* ── Input bar — pinned to bottom, centred, max-width like ChatGPT ── */}
         <div
           className="w-full px-6 pb-4 pt-6"
-          style={{
-            background: settings.darkMode
-              ? 'linear-gradient(to top, #212121 80%, transparent)'
-              : 'linear-gradient(to top, #ffffff 80%, transparent)',
-          }}
+          style={{ background: 'linear-gradient(to top, rgb(var(--c-bg)) 80%, transparent)' }}
         >
           <div className="max-w-3xl mx-auto">
             <ChatInput
@@ -403,7 +400,7 @@ export default function App() {
               onStopGeneration={handleStopGeneration}
               disabled={isProcessing}
               placeholder="Message GREEN AI"
-              darkMode={settings.darkMode}
+              darkMode={isDark}
               onAuthRequired={isAuthenticated ? undefined : handleAuthRequired}
               pendingEditImage={pendingEditImage}
               onEditImageConsumed={() => setPendingEditImage(null)}
@@ -419,7 +416,7 @@ export default function App() {
         settings={settings}
         onSettingsChange={handleSettingsChange}
         onClearMemory={handleClearMemory}
-        darkMode={settings.darkMode}
+        darkMode={isDark}
         planSlug={plan?.slug}
       />
     </div>

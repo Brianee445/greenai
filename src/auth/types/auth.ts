@@ -9,6 +9,7 @@ export interface AuthContextType {
   isAuthenticated: boolean;
   signUp: (email: string, password: string) => Promise<{ user: User | null; session: Session | null }>;
   signIn: (email: string, password: string) => Promise<{ user: User | null; session: Session | null }>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   resetPassword: (password: string) => Promise<void>;
