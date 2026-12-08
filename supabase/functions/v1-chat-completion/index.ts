@@ -46,9 +46,9 @@ interface ChatRequestBody {
 }
 
 const MODEL_MAP: Record<string, string> = {
-  "gx-1.5": "gemini-2.5-flash",
-  "gx-2.0": "gemini-3.5-flash",
-  "gx-3.0": "gemini-3.1-flash-lite",
+  "gx-1.5": "gemini-3.5-flash-lite",
+  "gx-2.0": "gemini-3.5-flash-lite",
+  "gx-3.0": "gemini-3.5-flash-lite",
 };
 
 function getGeminiModelName(internalModel: string): string {
