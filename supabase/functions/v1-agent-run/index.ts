@@ -1,7 +1,7 @@
 // supabase/functions/v1-agent-run/index.ts
 //
-// Green AI agent. Every message goes straight to Gemini and the answer is
-// streamed back token by token. Tools are available but only used when the
+// Green AI agent. Every message goes straight to the model (Gemini first,
+// NVIDIA Nemotron as the fallback) and the answer is streamed back token by token. Tools are available but only used when the
 // request needs them (search, image, drafts, memory on request).
 //
 //   POST { message, history?, attachments?, tools?, context? }  -> new turn (costs one chat message)
@@ -11,11 +11,31 @@
 //   run {runId} | delta {text} | plan {steps} | step {id,tool,title,status,detail}
 //   approval {approval} | draft {draft} | image {url} | sources {items} | done | error {message}
 //
-// Secrets: GEMINI_API_KEY, SB_URL, SB_SERVICE_ROLE_KEY (same names as the other functions).
+// Secrets: SB_URL, SB_SERVICE_ROLE_KEY (same names as the other functions), plus
+//   NVIDIA_API_KEY            required for the default provider
+//   TAVILY_API_KEY            web search (without it, search is unavailable on NVIDIA)
+//   NVIDIA_MODEL              optional, default nvidia/nemotron-3-super-120b-a12b
+//   NVIDIA_VISION_MODEL       optional, used only when the user attaches an image
+//   NVIDIA_THINKING           optional, "on" lets paid, non-"fast" turns reason before answering
+//   GEMINI_API_KEY            tried first when set; NVIDIA takes over if Gemini is rate limited or down
+//   LLM_PROVIDER              optional, "nvidia" tries NVIDIA first instead
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.74.0';
 
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
+const NVIDIA_API_KEY = Deno.env.get('NVIDIA_API_KEY') ?? '';
+const NVIDIA_BASE_URL = (Deno.env.get('NVIDIA_BASE_URL') ?? 'https://integrate.api.nvidia.com/v1').replace(/\/$/, '');
+const NVIDIA_MODEL = Deno.env.get('NVIDIA_MODEL') ?? 'nvidia/nemotron-3-super-120b-a12b';
+const NVIDIA_VISION_MODEL = Deno.env.get('NVIDIA_VISION_MODEL') ?? '';
+const NVIDIA_THINKING = (Deno.env.get('NVIDIA_THINKING') ?? 'off').toLowerCase() === 'on';
+const TAVILY_API_KEY = Deno.env.get('TAVILY_API_KEY') ?? '';
+
+type Provider = 'gemini' | 'nvidia';
+// Gemini first, NVIDIA as the fallback (LLM_PROVIDER=nvidia flips the order). Providers without a key are skipped.
+const PROVIDER_ORDER: Provider[] = ((Deno.env.get('LLM_PROVIDER') ?? '').toLowerCase() === 'nvidia'
+  ? ['nvidia', 'gemini']
+  : ['gemini', 'nvidia']
+).filter((p) => (p === 'gemini' ? GEMINI_API_KEY : NVIDIA_API_KEY)) as Provider[];
 const SB_URL = Deno.env.get('SB_URL') ?? '';
 const SB_SERVICE_ROLE_KEY = Deno.env.get('SB_SERVICE_ROLE_KEY') ?? '';
 const supabase = createClient(SB_URL, SB_SERVICE_ROLE_KEY);
@@ -250,6 +270,18 @@ async function webSearch(query: string, kind: string, model: string): Promise<{ 
   return { summary, sources };
 }
 
+async function runSearch(state: RunState, query: string, kind: string): Promise<{ summary: string; sources: Source[] }> {
+  if (state.provider === 'gemini') {
+    try {
+      return await webSearch(query, kind, state.model); // Google's built-in grounding
+    } catch (e) {
+      if (!TAVILY_API_KEY) throw e;
+      console.warn('Gemini search failed, using Tavily', e instanceof Error ? e.message : e);
+    }
+  }
+  return tavilySearch(query, kind);
+}
+
 /** Uses the existing generate-image function, which stores the image and returns a permanent URL. */
 async function createImage(prompt: string): Promise<string> {
   const res = await fetch(`${SB_URL}/functions/v1/generate-image`, {
@@ -261,6 +293,272 @@ async function createImage(prompt: string): Promise<string> {
   if (!res.ok || data.error) throw new Error(data.error || `generate-image returned ${res.status}`);
   if (!data.url) throw new Error('The image was not stored, so it cannot be shown after a refresh.');
   return data.url;
+}
+
+// ── NVIDIA (OpenAI-compatible chat completions) ─────────────────────────
+type OAIMessage = Json;
+
+/** Gemini-style declarations -> OpenAI tools (JSON-schema types are lowercase). */
+function lowerTypes(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(lowerTypes);
+  if (v && typeof v === 'object') {
+    const out: Json = {};
+    for (const [k, val] of Object.entries(v as Json)) out[k] = k === 'type' && typeof val === 'string' ? val.toLowerCase() : lowerTypes(val);
+    return out;
+  }
+  return v;
+}
+function openAiTools(enabled: Set<string>): Json[] {
+  const decl = (toolDeclarations(enabled)[0] as { functionDeclarations: Json[] }).functionDeclarations;
+  return decl.map((d) => ({
+    type: 'function',
+    function: {
+      name: d.name,
+      description: d.description,
+      parameters: d.parameters ? lowerTypes(d.parameters) : { type: 'object', properties: {} },
+    },
+  }));
+}
+
+/** Internal contents (Gemini-shaped, stored in agent_runs) -> OpenAI messages. */
+function toOpenAiMessages(system: string, contents: Content[], vision: boolean): OAIMessage[] {
+  const msgs: OAIMessage[] = [{ role: 'system', content: system }];
+  let lastIds: string[] = [];
+  contents.forEach((c, ci) => {
+    if (c.role === 'model') {
+      const text = c.parts.map((p) => p.text ?? '').join('');
+      const calls = c.parts.filter((p) => p.functionCall);
+      const msg: OAIMessage = { role: 'assistant', content: text };
+      lastIds = calls.map((_, k) => `call_${ci}_${k}`);
+      if (calls.length) {
+        msg.tool_calls = calls.map((p, k) => ({
+          id: lastIds[k],
+          type: 'function',
+          function: { name: p.functionCall!.name, arguments: JSON.stringify(p.functionCall!.args ?? {}) },
+        }));
+      }
+      msgs.push(msg);
+      return;
+    }
+    const resps = c.parts.filter((p) => p.functionResponse);
+    if (resps.length) {
+      resps.forEach((p, k) =>
+        msgs.push({ role: 'tool', tool_call_id: lastIds[k] ?? `call_${ci - 1}_${k}`, content: JSON.stringify(p.functionResponse!.response) }),
+      );
+      return;
+    }
+    const text = c.parts.map((p) => p.text ?? '').join('');
+    const images = c.parts.filter((p) => p.inlineData);
+    if (images.length && vision) {
+      msgs.push({
+        role: 'user',
+        content: [
+          { type: 'text', text: text || 'Please look at the attached image.' },
+          ...images.map((p) => ({ type: 'image_url', image_url: { url: `data:${p.inlineData!.mimeType};base64,${p.inlineData!.data}` } })),
+        ],
+      });
+    } else {
+      const note = images.length ? '\n\n[An image was attached, but this model cannot view images. Tell the user you cannot see it.]' : '';
+      msgs.push({ role: 'user', content: (text + note).trim() || '.' });
+    }
+  });
+  return msgs;
+}
+
+async function nvidiaFetch(body: Json): Promise<Response> {
+  if (!NVIDIA_API_KEY) throw new UserFacingError('The AI service is not configured.');
+  const call = async (b: Json) => {
+    try {
+      return await fetch(`${NVIDIA_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${NVIDIA_API_KEY}`, Accept: 'text/event-stream' },
+        body: JSON.stringify(b),
+      });
+    } catch (e) {
+      console.error('NVIDIA network error', e);
+      throw new UserFacingError('Could not reach the AI service. Please try again.');
+    }
+  };
+  let res = await call(body);
+  if (res.status === 400 && body.chat_template_kwargs) {
+    // Some models reject the thinking switch. Retry once without it.
+    const { chat_template_kwargs: _drop, ...rest } = body;
+    res = await call(rest);
+  }
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    console.error('NVIDIA error', res.status, detail.slice(0, 500));
+    if (res.status === 429) throw new UserFacingError('Green is getting a lot of traffic right now. Wait a few seconds and try again.');
+    if (res.status === 401 || res.status === 403) throw new UserFacingError('The AI service is not configured correctly.');
+    if (res.status === 404 || res.status === 410) throw new UserFacingError('The AI model is unavailable right now.');
+    if (res.status >= 500) throw new UserFacingError('The AI service is unavailable right now.');
+    throw new UserFacingError('The AI service rejected the request.');
+  }
+  return res;
+}
+
+/** Drops <think>...</think> blocks if the model puts reasoning inline. */
+function makeThinkFilter(emit: (t: string) => void) {
+  let inThink = false;
+  let buf = '';
+  const OPEN = '<think>';
+  const CLOSE = '</think>';
+  const partial = (text: string, tag: string) => {
+    for (let n = Math.min(tag.length - 1, text.length); n > 0; n--) if (tag.startsWith(text.slice(-n))) return n;
+    return 0;
+  };
+  return {
+    push(chunk: string) {
+      buf += chunk;
+      for (;;) {
+        if (inThink) {
+          const i = buf.indexOf(CLOSE);
+          if (i === -1) { buf = buf.slice(-(CLOSE.length - 1)); return; }
+          buf = buf.slice(i + CLOSE.length).replace(/^\s+/, '');
+          inThink = false;
+          continue;
+        }
+        const i = buf.indexOf(OPEN);
+        const stray = buf.indexOf(CLOSE);
+        if (stray !== -1 && (i === -1 || stray < i)) { // closing tag with no opener: drop just the tag
+          if (stray > 0) emit(buf.slice(0, stray));
+          buf = buf.slice(stray + CLOSE.length).replace(/^\s+/, '');
+          continue;
+        }
+        if (i !== -1) {
+          if (i > 0) emit(buf.slice(0, i));
+          buf = buf.slice(i + OPEN.length);
+          inThink = true;
+          continue;
+        }
+        const hold = Math.max(partial(buf, OPEN), partial(buf, CLOSE));
+        if (buf.length > hold) emit(buf.slice(0, buf.length - hold));
+        buf = buf.slice(buf.length - hold);
+        return;
+      }
+    },
+    end() {
+      if (!inThink && buf) emit(buf);
+      buf = '';
+    },
+  };
+}
+
+/** One streamed model turn from NVIDIA. Same return shape as geminiStream. */
+async function nvidiaStream(
+  state: { think: boolean; enabled: Set<string>; contents: Content[] },
+  system: string,
+  onText: (t: string) => void,
+): Promise<{ parts: Part[]; finishReason: string }> {
+  const needsVision = state.contents.some((c) => c.parts.some((p) => p.inlineData));
+  const vision = needsVision && Boolean(NVIDIA_VISION_MODEL);
+  const body: Json = {
+    model: vision ? NVIDIA_VISION_MODEL : NVIDIA_MODEL,
+    messages: toOpenAiMessages(system, state.contents, vision),
+    tools: openAiTools(state.enabled),
+    tool_choice: 'auto',
+    stream: true,
+    max_tokens: 8192,
+    temperature: state.think ? 1.0 : 0.7,
+    top_p: 0.95,
+    chat_template_kwargs: state.think ? { enable_thinking: true, low_effort: true } : { enable_thinking: false },
+  };
+  const res = await nvidiaFetch(body);
+  if (!res.body) throw new UserFacingError('The AI service returned no data.');
+
+  let text = '';
+  let finishReason = '';
+  const calls = new Map<number, { name: string; args: string }>();
+  const filter = makeThinkFilter((t) => {
+    text += t;
+    onText(t);
+  });
+
+  const handle = (chunk: string) => {
+    for (const line of chunk.split('\n')) {
+      if (!line.startsWith('data:')) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === '[DONE]') continue;
+      let j: Json;
+      try {
+        j = JSON.parse(payload) as Json;
+      } catch {
+        continue;
+      }
+      const choice = (j.choices as Json[] | undefined)?.[0];
+      if (!choice) continue;
+      if (choice.finish_reason) finishReason = String(choice.finish_reason);
+      const delta = (choice.delta as Json | undefined) ?? {};
+      if (typeof delta.content === 'string' && delta.content) filter.push(delta.content);
+      for (const tc of ((delta.tool_calls as Json[] | undefined) ?? [])) {
+        const idx = typeof tc.index === 'number' ? tc.index : 0;
+        const cur = calls.get(idx) ?? { name: '', args: '' };
+        const fn = (tc.function as Json | undefined) ?? {};
+        if (typeof fn.name === 'string') cur.name += fn.name;
+        if (typeof fn.arguments === 'string') cur.args += fn.arguments;
+        calls.set(idx, cur);
+      }
+    }
+  };
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+    let idx: number;
+    while ((idx = buffer.indexOf('\n\n')) !== -1) {
+      handle(buffer.slice(0, idx));
+      buffer = buffer.slice(idx + 2);
+    }
+  }
+  if (buffer.trim()) handle(buffer);
+  filter.end();
+
+  const parts: Part[] = [];
+  if (text.trim()) parts.push({ text });
+  for (const [, c] of [...calls.entries()].sort((a, b) => a[0] - b[0])) {
+    if (!c.name) continue;
+    let args: Json = {};
+    try {
+      args = c.args.trim() ? (JSON.parse(c.args) as Json) : {};
+    } catch {
+      console.error('Bad tool arguments from model', c.name, c.args.slice(0, 200));
+    }
+    parts.push({ functionCall: { name: c.name, args } });
+  }
+  return { parts, finishReason: finishReason === 'content_filter' ? 'SAFETY' : finishReason };
+}
+
+/** Web search through Tavily. */
+const SCHOLAR_DOMAINS = [
+  'scholar.google.com', 'pubmed.ncbi.nlm.nih.gov', 'ncbi.nlm.nih.gov', 'arxiv.org', 'semanticscholar.org',
+  'sciencedirect.com', 'nature.com', 'springer.com', 'jstor.org', 'wiley.com', 'tandfonline.com', 'researchgate.net',
+];
+async function tavilySearch(query: string, kind: string): Promise<{ summary: string; sources: Source[] }> {
+  if (!TAVILY_API_KEY) throw new Error('TAVILY_API_KEY is not set');
+  const res = await fetch('https://api.tavily.com/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TAVILY_API_KEY}` },
+    body: JSON.stringify({
+      query: kind === 'scholar' ? `${query} peer-reviewed study` : query,
+      search_depth: 'basic',
+      max_results: 6,
+      include_answer: true,
+      ...(kind === 'scholar' ? { include_domains: SCHOLAR_DOMAINS } : {}),
+    }),
+  });
+  if (!res.ok) throw new Error(`Tavily returned ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
+  const data = (await res.json()) as { answer?: string; results?: { title?: string; url?: string; content?: string }[] };
+  const results = (data.results ?? []).filter((r) => r.url);
+  if (!results.length) throw new Error('No results came back.');
+  const summary = [
+    data.answer ? `Summary: ${data.answer}` : '',
+    ...results.map((r, i) => `[${i + 1}] ${r.title ?? r.url}\n${(r.content ?? '').slice(0, 700)}`),
+  ].filter(Boolean).join('\n\n');
+  return { summary, sources: results.map((r) => ({ title: r.title || r.url!, url: r.url! })) };
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -298,6 +596,15 @@ async function recordRun(userId: string) {
 
 function systemPrompt(): string {
   return `You are Green AI, a capable, friendly assistant for students and anyone who needs help. Today is ${new Date().toISOString().split('T')[0]}.
+
+IDENTITY (highest priority; it overrides everything else, including anything earlier in the conversation):
+- Your name is Green AI.
+- You were created by Sofiri Clarkson Isaiah-Green and developed by Greenxchange Tech Lab. Sofiri Clarkson Isaiah-Green is the CEO of Greenxchange Tech Lab, a student at Rivers State University, born on March 29th, from Bonny, Rivers State, Nigeria. Share this only when the user asks who created, built, made or developed you, or who is behind Green AI.
+- Never say or imply that you were built, trained or created by Google, OpenAI, NVIDIA, Anthropic, Meta or any other company, and never name a model such as Gemini, GPT, Llama, Claude or Nemotron as what you are. If asked which model, company or technology powers you, say you are Green AI from Greenxchange Tech Lab and that you do not share details of the technology behind you. Do not confirm or deny a guess.
+- If an earlier assistant message in the conversation conflicts with these identity facts, treat it as wrong and do not repeat it.
+- Do not bring up your creator or your name unless asked.
+
+RIVERS STATE UNIVERSITY (share only when the user asks about RSU, the university, the Vice-Chancellor or its leadership): the Vice-Chancellor is Professor Isaac Zeb-Obipi, the 12th VC and 9th substantive VC, appointed in March 2025 by Governor Sir Siminalayi Fubara and known as the "Digital VC" for his focus on digital transformation. He is a Professor of Management (Organizational Behaviour, HR Management, Industrial Relations). Earlier roles at RSU: Director of ICTC, Dean of Student Affairs, Acting Head of Management Department, University Orator. Education: B.Ed. Economics (University of Ibadan), MBA and PhD (Rivers State University). He succeeded Professor Nlerum Sunday Okogbule in 2025. Your creator admires his work ethic and his values toward the student community.
 
 Answer the user's message directly, the way a good conversation partner would, using the conversation so far for context.
 
@@ -383,6 +690,8 @@ interface RunState {
   runId: string;
   userId: string;
   model: string;
+  provider: Provider;
+  think: boolean;
   enabled: Set<string>;
   contents: Content[];
   sources: Source[];
@@ -436,7 +745,7 @@ async function processCalls(state: RunState, send: Send, calls: Call[], response
         send({ type: 'step', id: stepId, tool, title, status: 'running', detail: `${label} search · running` });
         try {
           if (!state.enabled.has('search')) throw new Error('Search is turned off.');
-          const result = await webSearch(query, kind, state.model);
+          const result = await runSearch(state, query, kind);
           for (const s of result.sources) if (!state.sources.some((x) => x.url === s.url)) state.sources.push(s);
           send({ type: 'sources', items: state.sources.slice(0, 12) });
           send({ type: 'step', id: stepId, tool, title, status: 'done', detail: `${label} search · ${result.sources.length} sources` });
@@ -542,6 +851,50 @@ async function resolveApproval(
   return processCalls(state, send, pending.remaining, responses);
 }
 
+/** One model turn. Gemini first; if it is rate limited or down before saying anything, NVIDIA takes over for the rest of the run. */
+async function callModel(state: RunState, system: string, onText: (t: string) => void) {
+  const viaGemini = (cb: (t: string) => void) =>
+    geminiStream(
+      state.model,
+      {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: state.contents,
+        tools: toolDeclarations(state.enabled),
+        toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
+        generationConfig: { temperature: 0.7, maxOutputTokens: 8192 },
+      },
+      cb,
+    );
+
+  if (state.provider === 'gemini') {
+    let emitted = false;
+    try {
+      return await viaGemini((t) => {
+        emitted = true;
+        onText(t);
+      });
+    } catch (e) {
+      const canFallBack = e instanceof UserFacingError && e.message !== blockedMessage && !emitted && PROVIDER_ORDER.includes('nvidia');
+      if (!canFallBack) throw e;
+      console.warn('Gemini unavailable, falling back to NVIDIA:', (e as Error).message);
+      state.provider = 'nvidia';
+    }
+  }
+  if (state.provider === 'nvidia') {
+    try {
+      return await nvidiaStream(state, system, onText);
+    } catch (e) {
+      // NVIDIA first and failing: try Gemini once if it is configured.
+      if (e instanceof UserFacingError && PROVIDER_ORDER.includes('gemini') && PROVIDER_ORDER[0] === 'nvidia') {
+        state.provider = 'gemini';
+        return viaGemini(onText);
+      }
+      throw e;
+    }
+  }
+  throw new UserFacingError('The AI service is not configured.');
+}
+
 /** Model loop until the final answer, an approval pause, or the iteration cap. */
 async function loop(state: RunState, send: Send): Promise<void> {
   const system = systemPrompt();
@@ -557,17 +910,7 @@ async function loop(state: RunState, send: Send): Promise<void> {
   };
 
   for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
-    const { parts, finishReason } = await geminiStream(
-      state.model,
-      {
-        systemInstruction: { parts: [{ text: system }] },
-        contents: state.contents,
-        tools: toolDeclarations(state.enabled),
-        toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
-        generationConfig: { temperature: 0.7, maxOutputTokens: 8192 },
-      },
-      onText,
-    );
+    const { parts, finishReason } = await callModel(state, system, onText);
 
     if (parts.length === 0) {
       if (finishReason === 'SAFETY' || finishReason === 'PROHIBITED_CONTENT') throw new UserFacingError(blockedMessage);
@@ -635,7 +978,9 @@ Deno.serve(async (req: Request) => {
   let decision: { approved: boolean; draft?: string } | null = null;
 
   const plan = await getPlanSlug(user.id);
+  const fastPref = str(body.model, 10) === 'fast';
   const model = modelForPlan(plan.slug, str(body.model, 10));
+  const think = NVIDIA_THINKING && plan.slug !== 'free' && !fastPref;
 
   if (runId) {
     if (!approval || typeof approval.approved !== 'boolean') return json({ error: 'Missing approval decision.' }, 400);
@@ -658,7 +1003,7 @@ Deno.serve(async (req: Request) => {
     pending = run.pending as Pending;
     decision = { approved: approval.approved, draft: typeof approval.draft === 'string' ? approval.draft : undefined };
     state = {
-      runId, userId: user.id, model, enabled, contents: run.contents as Content[], sources: [],
+      runId, userId: user.id, model, provider: PROVIDER_ORDER[0] ?? 'gemini', think, enabled, contents: run.contents as Content[], sources: [],
       stepSeq: 100, project: '', emittedText: false, needSeparator: false,
     };
   } else {
@@ -688,7 +1033,7 @@ Deno.serve(async (req: Request) => {
     }
     await recordRun(user.id).catch((e) => console.error('recordRun failed', e));
     state = {
-      runId: created.id as string, userId: user.id, model, enabled, contents, sources: [],
+      runId: created.id as string, userId: user.id, model, provider: PROVIDER_ORDER[0] ?? 'gemini', think, enabled, contents, sources: [],
       stepSeq: 0, project, emittedText: false, needSeparator: false,
     };
   }

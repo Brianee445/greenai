@@ -81,3 +81,10 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 - Admin console reskinned as a tactical HUD (`src/admin/ops.css`, scoped to `.ops`): grid and scanlines, corner brackets, mono and Rajdhani type, live UTC clock, status lights. Existing admin pages inherit it via class remapping.
 - Admin functions URL falls back to `VITE_SUPABASE_URL/functions/v1` (`admin/services/functionsUrl.ts`).
 - Still placeholders: Prompts, Files, Feature Flags, Audit Logs, System Health.
+
+## Gemini first, NVIDIA fallback
+
+- `v1-agent-run` tries Gemini first. If Gemini is rate limited or down before it says anything, NVIDIA (`nvidia/nemotron-3-super-120b-a12b`) takes over for the rest of that run. Safety blocks do not fall back.
+- Search: Google's built-in grounding on Gemini, Tavily on NVIDIA (and if Gemini search fails).
+- Secrets: `GEMINI_API_KEY`, `NVIDIA_API_KEY`, `TAVILY_API_KEY`. Optional: `NVIDIA_MODEL`, `NVIDIA_VISION_MODEL` (images on NVIDIA; without it images are ignored there), `NVIDIA_THINKING=on`, `LLM_PROVIDER=nvidia` (NVIDIA first).
+- Identity rules (from the old `geminiApi.ts`: creator Sofiri Clarkson Isaiah-Green, Greenxchange Tech Lab, RSU/VC info) are now in the agent's system prompt, and the model must never name Google, Gemini, NVIDIA or any provider as its maker.
