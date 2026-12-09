@@ -74,3 +74,10 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 - Set a Supabase secret `ADMIN_PASSCODE`. Anyone signed in who enters it at `/ops/login` gets full admin. Change the secret and every holder is locked out on their next request. The `profiles.role` route still works but is no longer needed.
 - Redeploy all `v1-admin-*` functions (they share `_shared/admin.ts`).
 - Brute-force protection is the existing per-IP rate limit. The passcode is kept in sessionStorage and sent as the `x-admin-passcode` header.
+
+## Double send + Ops console reskin
+
+- Double send: a synchronous lock in `useAgentChat.send`, a duplicate-tap guard in the composer, and dictation de-duplication (Android Chrome repeats phrases).
+- Admin console reskinned as a tactical HUD (`src/admin/ops.css`, scoped to `.ops`): grid and scanlines, corner brackets, mono and Rajdhani type, live UTC clock, status lights. Existing admin pages inherit it via class remapping.
+- Admin functions URL falls back to `VITE_SUPABASE_URL/functions/v1` (`admin/services/functionsUrl.ts`).
+- Still placeholders: Prompts, Files, Feature Flags, Audit Logs, System Health.

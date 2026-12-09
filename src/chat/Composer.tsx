@@ -130,10 +130,14 @@ export function Composer({
     }
   };
 
+  const sentAt = useRef(0);
   const canSend = !busy && (text.trim().length > 0 || files.length > 0);
 
   const submit = () => {
     if (!canSend) return;
+    const now = Date.now();
+    if (now - sentAt.current < 800) return; // ignore a duplicate tap or key event
+    sentAt.current = now;
     voice.stop();
     onSend(text.trim(), files);
     setText('');

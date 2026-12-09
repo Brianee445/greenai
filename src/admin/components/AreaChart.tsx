@@ -23,7 +23,7 @@ interface AreaChartProps {
   fillColor?: string;
 }
 
-export function AreaChart({ data, accentColor = '#10b981', fillColor = 'rgba(16, 185, 129, 0.1)' }: AreaChartProps) {
+export function AreaChart({ data, accentColor = '#22e07a', fillColor = 'rgba(34, 224, 122, 0.12)' }: AreaChartProps) {
   const chartData = {
     labels: data.map(d => d.date),
     datasets: [
@@ -47,10 +47,10 @@ export function AreaChart({ data, accentColor = '#10b981', fillColor = 'rgba(16,
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: '#1f2937',
-        titleColor: '#e5e7eb',
-        bodyColor: '#d1d5db',
-        borderColor: '#374151',
+        backgroundColor: '#071410',
+        titleColor: '#dcfbe9',
+        bodyColor: '#b6d6c6',
+        borderColor: '#14543a',
         borderWidth: 1,
         padding: 10,
         displayColors: false,
@@ -59,12 +59,12 @@ export function AreaChart({ data, accentColor = '#10b981', fillColor = 'rgba(16,
     scales: {
       x: {
         grid: { display: false, drawBorder: false },
-        ticks: { color: '#6b7280', maxTicksLimit: 8 },
+        ticks: { color: '#4c6d5d', maxTicksLimit: 8 },
       },
       y: {
-        grid: { color: 'rgba(107, 114, 128, 0.15)', drawBorder: false },
+        grid: { color: 'rgba(34, 224, 122, 0.08)', drawBorder: false },
         ticks: {
-          color: '#6b7280',
+          color: '#4c6d5d',
           callback: (value: number) => {
             if (value >= 1000) return `₦${(value / 1000).toFixed(0)}k`;
             return `₦${value}`;

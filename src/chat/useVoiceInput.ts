@@ -36,9 +36,15 @@ export function useVoiceInput(onText: (text: string) => void, onError: (msg: str
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (e) => {
+      // Android Chrome repeats the whole phrase in each result, so a result that starts with
+      // what we already have replaces it instead of being appended.
       let out = '';
-      for (let i = 0; i < e.results.length; i++) out += e.results[i][0].transcript;
-      textRef.current(out.trim());
+      for (let i = 0; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript.trim();
+        if (!t) continue;
+        out = out && t.toLowerCase().startsWith(out.toLowerCase()) ? t : `${out} ${t}`.trim();
+      }
+      textRef.current(out);
     };
     rec.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') errRef.current('Microphone access is blocked. Allow it in your browser settings.');

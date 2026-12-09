@@ -1,0 +1,93 @@
+/* ───────────── OPS CONSOLE: tactical HUD skin ─────────────
+   Scoped to .ops. The existing admin pages keep their Tailwind classes; this file remaps
+   their colours and shapes, so every page gets the look without being rewritten. */
+.ops {
+  --o-bg: #03070a;
+  --o-panel: rgba(7, 20, 16, 0.86);
+  --o-panel-2: rgba(10, 30, 23, 0.9);
+  --o-line: rgba(34, 224, 122, 0.2);
+  --o-line-hi: rgba(34, 224, 122, 0.55);
+  --o-fg: #dcfbe9;
+  --o-dim: #7fa593;
+  --o-faint: #4c6d5d;
+  --o-green: #22e07a;
+  --o-amber: #ffb020;
+  --o-red: #ff4d5e;
+  font-family: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  color: var(--o-fg);
+  background-color: var(--o-bg);
+  background-image:
+    linear-gradient(rgba(34, 224, 122, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 224, 122, 0.045) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% -10%, rgba(34, 224, 122, 0.12), transparent 60%);
+  background-size: 36px 36px, 36px 36px, 100% 100%;
+  background-attachment: fixed;
+  position: relative;
+}
+.ops::after { /* scanlines */
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0, rgba(0, 0, 0, 0.18) 1px, transparent 1px, transparent 3px);
+  mix-blend-mode: multiply;
+}
+html:has(.ops), body:has(.ops), #root:has(.ops) { overflow: auto; height: auto; min-height: 100dvh; background: #03070a; }
+
+/* surfaces */
+.ops .bg-gray-950 { background: transparent; }
+.ops .bg-gray-900, .ops .bg-gray-900\/80 { background: rgba(4, 12, 10, 0.92); }
+.ops .bg-gray-800 { background: var(--o-panel); }
+.ops .bg-gray-700, .ops .bg-gray-700\/50 { background: var(--o-panel-2); }
+.ops .hover\:bg-gray-700:hover, .ops .hover\:bg-gray-700\/50:hover, .ops .hover\:bg-gray-800:hover { background: rgba(34, 224, 122, 0.09); }
+.ops .border-gray-800, .ops .border-gray-700, .ops .border-gray-600, .ops .divide-gray-700 > * + * { border-color: var(--o-line); }
+
+/* text */
+.ops .text-white, .ops .text-gray-200 { color: var(--o-fg); }
+.ops .text-gray-300 { color: #b6d6c6; }
+.ops .text-gray-400 { color: var(--o-dim); }
+.ops .text-gray-500, .ops .text-gray-600 { color: var(--o-faint); }
+.ops .text-emerald-400, .ops .text-emerald-300, .ops .text-emerald-500 { color: var(--o-green); }
+.ops .text-amber-400 { color: var(--o-amber); }
+.ops .text-red-400 { color: var(--o-red); }
+.ops .text-blue-400 { color: #5cc8ff; }
+.ops .text-purple-400 { color: #b79cff; }
+.ops .text-orange-400 { color: #ff8a3d; }
+.ops .bg-emerald-500, .ops .bg-emerald-600 { background: var(--o-green); color: #02130b; }
+.ops .hover\:bg-emerald-500:hover { background: #4bf09a; }
+.ops .bg-emerald-500\/10, .ops .bg-emerald-500\/20, .ops .bg-emerald-600\/20, .ops .bg-emerald-600\/30 { background: rgba(34, 224, 122, 0.1); }
+.ops .ring-emerald-500, .ops .focus\:ring-emerald-500:focus { --tw-ring-color: var(--o-green); }
+.ops .border-emerald-500, .ops .border-emerald-500\/20, .ops .border-emerald-500\/40 { border-color: var(--o-line-hi); }
+
+/* shape: hard edges with corner brackets on panels */
+.ops .rounded-xl, .ops .rounded-lg, .ops .rounded { border-radius: 2px; }
+.ops .rounded-xl.border, .ops .rounded-lg.border { position: relative; box-shadow: inset 0 0 24px rgba(34, 224, 122, 0.04); }
+.ops .rounded-xl.border::before, .ops .rounded-xl.border::after {
+  content: ''; position: absolute; width: 10px; height: 10px; pointer-events: none;
+  border: 0 solid var(--o-green);
+}
+.ops .rounded-xl.border::before { top: -1px; left: -1px; border-top-width: 2px; border-left-width: 2px; }
+.ops .rounded-xl.border::after { bottom: -1px; right: -1px; border-bottom-width: 2px; border-right-width: 2px; }
+
+/* table + labels */
+.ops th, .ops .uppercase { letter-spacing: 0.14em; font-family: 'Rajdhani', 'JetBrains Mono', sans-serif; font-weight: 600; }
+.ops h1, .ops h2, .ops h3 { font-family: 'Rajdhani', 'JetBrains Mono', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
+.ops input, .ops select, .ops textarea { font-family: inherit; }
+.ops input::placeholder { color: var(--o-faint); }
+.ops ::selection { background: rgba(34, 224, 122, 0.35); }
+.ops ::-webkit-scrollbar { width: 8px; height: 8px; }
+.ops ::-webkit-scrollbar-thumb { background: rgba(34, 224, 122, 0.25); }
+
+/* HUD helpers */
+.ops .hud-glow { text-shadow: 0 0 12px rgba(34, 224, 122, 0.55); }
+.ops .hud-blink { animation: hudBlink 1.4s steps(2, jump-none) infinite; }
+@keyframes hudBlink { 50% { opacity: 0.25; } }
+.ops .hud-sweep { position: relative; overflow: hidden; }
+.ops .hud-sweep::after {
+  content: ''; position: absolute; inset: 0 auto 0 -40%; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(34, 224, 122, 0.12), transparent);
+  animation: hudSweep 5s linear infinite;
+}
+@keyframes hudSweep { to { left: 120%; } }
+@media (prefers-reduced-motion: reduce) { .ops .hud-blink, .ops .hud-sweep::after { animation: none; } }

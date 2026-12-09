@@ -76,6 +76,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
   const curRef = useRef<ChatMessage | null>(null); // agent message being streamed
   const projectRef = useRef<string | undefined>(undefined);
 
+  const lockRef = useRef(false); // blocks a second send while one is starting or running
   const busy = messages.some((m) => m.status === 'running');
 
   // ── load / reset when the URL points somewhere else ──
@@ -199,7 +200,9 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
 
   const send = useCallback(
     async (text: string, files: Attachment[], projectContext?: string) => {
-      if (!userId || busy) return;
+      if (!userId || busy || lockRef.current) return;
+      lockRef.current = true;
+      try {
       projectRef.current = projectContext;
       markChatted();
 
@@ -236,6 +239,9 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
         attachments: files.length ? toRequestAttachments(files) : undefined,
         context: { project: projectContext },
       });
+      } finally {
+        lockRef.current = false;
+      }
     },
     [userId, busy, persist, runInto, onThreadCreated]
   );

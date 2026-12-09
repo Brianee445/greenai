@@ -4,6 +4,7 @@ import { Shield } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { checkAdminStatus } from '../services/adminAuth';
 import { setAdminPasscode } from '../services/passcode';
+import '../ops.css';
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
@@ -39,16 +40,17 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-950 px-4">
-      <div className="max-w-md w-full bg-gray-900 border border-gray-800 rounded-xl shadow-2xl p-8">
+    <div className="ops min-h-screen flex items-center justify-center px-4">
+      <div className="relative z-10 max-w-md w-full bg-gray-900 border border-gray-700 rounded-xl p-8 hud-sweep">
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
             <div className="w-14 h-14 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
               <Shield className="w-7 h-7 text-emerald-400" />
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-white mb-2">Admin Portal</h1>
-          <p className="text-gray-500 text-sm">Sign in to manage the platform</p>
+          <p className="text-[10px] uppercase tracking-[0.35em] text-emerald-400 mb-2 hud-blink">Restricted access</p>
+          <h1 className="text-3xl font-bold text-white mb-2 hud-glow">Green//Ops</h1>
+          <p className="text-gray-500 text-xs uppercase tracking-[0.2em]">Authenticate to enter the console</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -113,16 +115,16 @@ export function AdminLoginPage() {
             {submitting ? (
               <>
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Verifying...
+                Verifying
               </>
             ) : (
-              'Sign in'
+              'Authenticate'
             )}
           </button>
 
           <div className="text-center space-y-2">
             <p className="text-sm text-gray-500">
-              Not an admin?{' '}
+              Not an operator?{' '}
               <Link to="/login" className="text-emerald-500 hover:text-emerald-400 transition">
                 User login
               </Link>

@@ -69,11 +69,11 @@ export function AdminSidebar({ isOpen, onToggle }: AdminSidebarProps) {
     >
       <div className="flex items-center justify-between h-14 px-4 border-b border-gray-800">
         <NavLink to="/ops/dashboard" className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-emerald-500/20 flex items-center justify-center flex-shrink-0">
-            <div className="w-3 h-3 rounded-sm bg-emerald-500" />
+          <div className="w-8 h-8 border border-emerald-500 flex items-center justify-center flex-shrink-0" style={{ clipPath: 'polygon(25% 0, 100% 0, 100% 75%, 75% 100%, 0 100%, 0 25%)' }}>
+            <div className="w-2.5 h-2.5 bg-emerald-500 hud-blink" />
           </div>
-          <span className={`font-semibold text-white text-sm truncate ${!isOpen && 'lg:hidden'}`}>
-            GreenAI Ops
+          <span className={`font-bold text-white text-sm tracking-[0.2em] uppercase truncate hud-glow ${!isOpen && 'lg:hidden'}`}>
+            Green//Ops
           </span>
         </NavLink>
         <button
@@ -87,8 +87,8 @@ export function AdminSidebar({ isOpen, onToggle }: AdminSidebarProps) {
       <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-6">
         {navGroups.map((group) => (
           <div key={group.title}>
-            <p className={`px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 ${!isOpen && 'lg:hidden'}`}>
-              {group.title}
+            <p className={`px-3 text-[10px] font-semibold text-gray-500 uppercase tracking-[0.25em] mb-2 ${!isOpen && 'lg:hidden'}`}>
+              // {group.title}
             </p>
             <ul className="space-y-1">
               {group.items.map((item) => (
@@ -97,9 +97,9 @@ export function AdminSidebar({ isOpen, onToggle }: AdminSidebarProps) {
                     to={item.to}
                     end={item.to === '/ops/dashboard'}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
+                      `flex items-center gap-3 px-3 py-2 text-xs uppercase tracking-[0.12em] transition-colors ${
                         isActive
-                          ? 'bg-emerald-500/10 text-emerald-400 border-l-2 border-emerald-500'
+                          ? 'bg-emerald-500/10 text-emerald-400 border-l-2 border-emerald-500 hud-glow'
                           : 'text-gray-400 hover:text-white hover:bg-gray-800 border-l-2 border-transparent'
                       }`
                     }

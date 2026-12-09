@@ -10,7 +10,7 @@ interface DoughnutChartProps {
 }
 
 const DEFAULT_COLORS = [
-  '#10b981', '#3b82f6', '#f59e0b', '#ef4444',
+  '#22e07a', '#5cc8ff', '#ffb020', '#ff4d5e',
   '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16',
 ];
 
@@ -35,7 +35,7 @@ export function DoughnutChart({ labels, values, colors = DEFAULT_COLORS }: Dough
       legend: {
         position: 'bottom' as const,
         labels: {
-          color: '#9ca3af',
+          color: '#7fa593',
           padding: 12,
           usePointStyle: true,
           pointStyle: 'circle',
@@ -43,10 +43,10 @@ export function DoughnutChart({ labels, values, colors = DEFAULT_COLORS }: Dough
         },
       },
       tooltip: {
-        backgroundColor: '#1f2937',
-        titleColor: '#e5e7eb',
-        bodyColor: '#d1d5db',
-        borderColor: '#374151',
+        backgroundColor: '#071410',
+        titleColor: '#dcfbe9',
+        bodyColor: '#b6d6c6',
+        borderColor: '#14543a',
         borderWidth: 1,
         padding: 10,
         callbacks: {
