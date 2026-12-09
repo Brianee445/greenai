@@ -4,6 +4,8 @@ import { readEnabledTools } from '../connectors/catalog';
 import { TOOL_LABEL } from '../agent/toolLabels';
 import type { AgentEvent } from '../agent/types';
 import { useAuth } from '../auth/hooks/useAuth';
+import { getSettings } from '../settings/settings';
+import { markChatted } from './chatFlag';
 import { createThread, loadThread, saveMessage, touchThread } from './threadStore';
 import type { Attachment, ChatMessage } from './types';
 
@@ -171,7 +173,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
 
       try {
         await streamAgent(
-          { ...body, tools: readEnabledTools() },
+          { ...body, tools: readEnabledTools(), model: getSettings().model, memory: getSettings().memory },
           (e) => {
             if (ctrl.signal.aborted) return;
             cur = applyEvent(cur, e);
@@ -199,6 +201,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
     async (text: string, files: Attachment[], projectContext?: string) => {
       if (!userId || busy) return;
       projectRef.current = projectContext;
+      markChatted();
 
       let id = threadIdRef.current;
       if (!id) {

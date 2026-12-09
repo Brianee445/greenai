@@ -1,15 +1,16 @@
-import { NavLink, Outlet } from 'react-router-dom';
-import { Brain, History, Leaf, Plug, Search, Sparkles, type LucideIcon } from 'lucide-react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Brain, Compass, History, Leaf, Plug, Sparkles, type LucideIcon } from 'lucide-react';
 
 const TABS: { to: string; label: string; Icon: LucideIcon }[] = [
   { to: '/agent', label: 'Agent', Icon: Sparkles },
-  { to: '/research', label: 'Research', Icon: Search },
+  { to: '/explore', label: 'Explore', Icon: Compass },
   { to: '/history', label: 'Chats', Icon: History },
   { to: '/connect', label: 'Connect', Icon: Plug },
   { to: '/memory', label: 'Memory', Icon: Brain },
 ];
 
 export function AppShell() {
+  const section = useLocation().pathname.split('/')[1] || 'agent';
   return (
     <div className="flex h-full flex-col bg-bg text-fg lg:flex-row">
       {/* Desktop rail */}
@@ -36,7 +37,7 @@ export function AppShell() {
         ))}
       </nav>
 
-      <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+      <main key={section} className="min-h-0 min-w-0 flex-1 overflow-hidden animate-fadeIn">
         <Outlet />
       </main>
 

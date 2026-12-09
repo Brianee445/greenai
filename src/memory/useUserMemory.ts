@@ -9,10 +9,11 @@ export interface UserMemory {
   department: string;
   supervisorStyle: string;
   writingStyle: string;
+  notes: string[];
 }
 
 const KEY = 'greenai-user-memory';
-const EMPTY: UserMemory = { projectTopic: '', department: '', supervisorStyle: '', writingStyle: '' };
+const EMPTY: UserMemory = { projectTopic: '', department: '', supervisorStyle: '', writingStyle: '', notes: [] };
 
 export function readUserMemory(): UserMemory {
   try {
@@ -59,6 +60,7 @@ export function useUserMemory() {
             department: data.department,
             supervisorStyle: data.supervisor_style,
             writingStyle: data.writing_style,
+            notes: Array.isArray(data.notes) ? (data.notes as unknown[]).filter((n): n is string => typeof n === 'string') : [],
           };
           setMemory(next);
           writeLocal(next);
@@ -81,6 +83,7 @@ export function useUserMemory() {
         department: next.department,
         supervisor_style: next.supervisorStyle,
         writing_style: next.writingStyle,
+        notes: next.notes,
         updated_at: new Date().toISOString(),
       });
       if (error) console.error('Could not save memory:', error);

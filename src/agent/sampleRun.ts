@@ -1,5 +1,5 @@
 export const SAMPLE_TASKS = [
-  'Find five recent papers on my project topic and summarise what they found.',
-  "Draft a polite email to my supervisor asking to move our meeting to Friday.",
-  'Explain what a research methodology chapter should contain, with an outline.',
+  'Explain how compound interest works, with a quick example.',
+  'Help me plan a productive study week around three exams.',
+  'Draft a polite email asking to move a meeting to Friday.',
 ];

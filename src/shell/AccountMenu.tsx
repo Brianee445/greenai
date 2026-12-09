@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CreditCard, LogOut, Sparkles, User } from 'lucide-react';
+import { CreditCard, LogOut, Settings, Sparkles, User } from 'lucide-react';
 import { useAuth } from '../auth/hooks/useAuth';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
@@ -62,6 +62,9 @@ export function AccountMenu() {
           </div>
 
           <div className="border-t border-line pt-1">
+            <Link to="/settings" onClick={() => setOpen(false)} className={itemCls}>
+              <Settings className="h-4 w-4 text-muted" /> Settings
+            </Link>
             {user ? (
               <>
                 <Link to="/pricing" onClick={() => setOpen(false)} className={itemCls}>

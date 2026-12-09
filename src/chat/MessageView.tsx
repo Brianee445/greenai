@@ -4,6 +4,7 @@ import { Card } from '../shell/ui';
 import { StepCard } from '../agent/StepCard';
 import { ApprovalCard } from '../agent/ApprovalCard';
 import type { Draft } from '../agent/types';
+import { ThinkingIndicator } from './ThinkingIndicator';
 import { Markdown } from './Markdown';
 import type { ChatMessage } from './types';
 
@@ -57,7 +58,7 @@ export function MessageView({
 
   if (message.role === 'user') {
     return (
-      <div className="ml-auto max-w-[88%] space-y-2">
+      <div className="ml-auto max-w-[88%] space-y-2 animate-popIn">
         {message.attachmentNames && message.attachmentNames.length > 0 && (
           <div className="flex flex-wrap justify-end gap-2">
             {message.attachmentNames.map((n, i) => (
@@ -79,7 +80,7 @@ export function MessageView({
   const steps = message.steps ?? [];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 animate-fadeIn">
       {steps.map((s) => (
         <StepCard key={s.id} step={s} />
       ))}
@@ -89,7 +90,7 @@ export function MessageView({
       ))}
 
       {message.text && <Markdown text={message.text} />}
-      {running && !message.text && steps.length === 0 && <p className="text-sm text-muted">Thinking…</p>}
+      {running && !message.approval && <ThinkingIndicator compact={Boolean(message.text) || steps.length > 0} />}
 
       {message.approval && (
         <ApprovalCard key={message.approval.id} request={message.approval} onApprove={onApprove} onDecline={onDecline} />

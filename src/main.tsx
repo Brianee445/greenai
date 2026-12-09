@@ -31,7 +31,9 @@ import { AppShell } from './shell/AppShell';
 import { AgentScreen } from './screens/AgentScreen';
 import { ProjectScreen } from './screens/ProjectScreen';
 import { HumanizeScreen } from './screens/HumanizeScreen';
-import { ResearchScreen } from './screens/ResearchScreen';
+import { ExploreScreen } from './screens/ExploreScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
+import { PrivacyScreen } from './screens/PrivacyScreen';
 import { ConnectScreen } from './screens/ConnectScreen';
 import { MemoryScreen } from './screens/MemoryScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
@@ -56,7 +58,10 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="agent/project" element={<ProjectScreen />} />
                 <Route path="agent/:threadId?" element={<AgentScreen />} />
                 <Route path="humanize" element={<HumanizeScreen />} />
-                <Route path="research" element={<ResearchScreen />} />
+                <Route path="explore" element={<ExploreScreen />} />
+                <Route path="research" element={<Navigate to="/explore" replace />} />
+                <Route path="settings" element={<SettingsScreen />} />
+                <Route path="settings/privacy" element={<PrivacyScreen />} />
                 <Route path="history" element={<HistoryScreen />} />
                 <Route path="companion" element={<Navigate to="/agent" replace />} />
                 <Route path="chat" element={<Navigate to="/agent" replace />} />

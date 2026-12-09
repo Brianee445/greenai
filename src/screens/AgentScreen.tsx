@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { FileText, PenLine, Search, SquarePen } from 'lucide-react';
+import { Compass, FileText, Leaf, PenLine, SquarePen } from 'lucide-react';
 import { Card, ScreenHeader } from '../shell/ui';
 import { AccountMenu } from '../shell/AccountMenu';
 import { SAMPLE_TASKS } from '../agent/sampleRun';
@@ -9,13 +9,15 @@ import { useAuthModal } from '../auth/providers/AuthModalProvider';
 import { CHAPTERS, STATUS_LABEL, useProject } from '../project/useProject';
 import { Composer } from '../chat/Composer';
 import { MessageView } from '../chat/MessageView';
+import { hasChatted, markChatted } from '../chat/chatFlag';
+import { listThreads } from '../chat/threadStore';
 import { useAgentChat } from '../chat/useAgentChat';
 import type { Attachment } from '../chat/types';
 
 const SHORTCUTS = [
   { to: '/agent/project', label: 'Project', hint: 'Chapters 1–5', Icon: PenLine },
   { to: '/humanize', label: 'Humanize', hint: 'Rewrite in your style', Icon: FileText },
-  { to: '/research', label: 'Research', hint: 'Papers and sources', Icon: Search },
+  { to: '/explore', label: 'Explore', hint: 'Everything Green does', Icon: Compass },
 ];
 
 export function AgentScreen() {
@@ -23,10 +25,25 @@ export function AgentScreen() {
   const navigate = useNavigate();
   const location = useLocation();
   const prefill = (location.state as { prefill?: string } | null)?.prefill ?? '';
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { showAuthModal } = useAuthModal();
   const { statuses } = useProject();
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [remoteSeen, setRemoteSeen] = useState(false);
+  const seen = hasChatted() || remoteSeen;
+
+  // Someone who chatted on another device should not see the intro cards either.
+  useEffect(() => {
+    if (!user || hasChatted()) return;
+    listThreads(user.id)
+      .then((t) => {
+        if (t.length) {
+          markChatted();
+          setRemoteSeen(true);
+        }
+      })
+      .catch(() => {});
+  }, [user]);
 
   const onThreadCreated = useCallback((id: string) => navigate(`/agent/${id}`, { replace: true }), [navigate]);
   const chat = useAgentChat(threadId, onThreadCreated);
@@ -89,11 +106,29 @@ export function AgentScreen() {
     );
   }
 
+  if (seen) {
+    return (
+      <div className="flex h-full flex-col">
+        <ScreenHeader title="Agent" action={newChat} />
+        <div className="grid min-h-0 flex-1 place-items-center px-4">
+          <div className="flex flex-col items-center gap-4 text-center animate-fadeIn">
+            <span className="relative grid h-16 w-16 place-items-center rounded-3xl bg-accent/15 text-accent-ink">
+              <span className="absolute inset-0 rounded-3xl bg-accent/20 animate-ping-slow" />
+              <Leaf className="relative h-8 w-8" />
+            </span>
+            <p className="text-2xl font-semibold tracking-tight">What&apos;s on your mind?</p>
+          </div>
+        </div>
+        <Composer initial={prefill} busy={busy} onSend={send} onStop={chat.stop} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
       <ScreenHeader title="Agent" subtitle="Give Green AI a task" action={newChat} />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-4">
+        <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-4 animate-fadeIn">
           <div className="grid grid-cols-3 gap-3">
             {SHORTCUTS.map(({ to, label, hint, Icon }) => (
               <Link key={to} to={to}>

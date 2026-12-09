@@ -287,3 +287,32 @@ body {
     animation: gradient-shift 3s ease infinite;
   }
 }
+
+/* ── Motion ── */
+.shimmer-text {
+  background: linear-gradient(90deg, rgb(var(--c-muted)) 0%, rgb(var(--c-accent-ink)) 45%, rgb(var(--c-muted)) 90%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.2s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.dots::after {
+  content: '';
+  animation: dots 1.4s steps(4, end) infinite;
+}
+@keyframes dots {
+  0% { content: ''; }
+  25% { content: '.'; }
+  50% { content: '..'; }
+  75%, 100% { content: '...'; }
+}
+button, a { transition-property: background-color, border-color, color, opacity, transform; transition-duration: 150ms; }
+button:active:not(:disabled) { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

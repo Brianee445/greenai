@@ -31,7 +31,7 @@ const MODEL_MAP: Record<string, string> = {
   'gx-2.0': 'gemini-3.5-flash',
   'gx-3.0': 'gemini-3.1-flash-lite',
 };
-const modelForPlan = (slug: string) => MODEL_MAP[slug === 'free' ? 'gx-1.5' : 'gx-2.0'];
+const modelForPlan = (slug: string, pref?: string) => MODEL_MAP[slug === 'free' || pref === 'fast' ? 'gx-1.5' : 'gx-2.0'];
 
 const MAX_ITERATIONS = 8;
 const MAX_MESSAGE_CHARS = 8000;
@@ -82,7 +82,7 @@ function toolDeclarations(enabled: Set<string>) {
         required: ['steps'],
       },
     },
-    {
+    ...(enabled.has('nomemory') ? [] : [{
       name: 'get_memory',
       description: 'Read what the user saved in their Memory page (project topic, department, supervisor style, writing style, notes) and their project progress. Call ONLY when the user asks what you know or remember about them, or asks you to use their saved details.',
     },
@@ -97,7 +97,7 @@ function toolDeclarations(enabled: Set<string>) {
         },
         required: ['field', 'value'],
       },
-    },
+    }]),
     {
       name: 'draft_message',
       description: 'Prepare an email or Telegram message for the user to review. The user must approve it first. It is only SAVED as a draft for the user to copy; it is never sent.',
@@ -158,7 +158,7 @@ async function geminiFetch(path: string, body: Json): Promise<Response> {
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
     console.error('Gemini error', res.status, JSON.stringify(detail).slice(0, 500));
-    if (res.status === 429) throw new UserFacingError('The AI service is busy. Try again in a moment.');
+    if (res.status === 429) throw new UserFacingError('Green is getting a lot of traffic right now. Wait a few seconds and try again.');
     if (res.status >= 500 || res.status === 403) throw new UserFacingError('The AI service is unavailable right now.');
     throw new UserFacingError('The AI service rejected the request.');
   }
@@ -625,6 +625,7 @@ Deno.serve(async (req: Request) => {
   const enabled = new Set<string>(
     Array.isArray(body.tools) ? (body.tools as unknown[]).filter((t): t is string => typeof t === 'string').slice(0, 20) : ['search', 'image'],
   );
+  if (body.memory === false) enabled.add('nomemory');
   const runId = str(body.runId, 60);
   const approval = body.approval as { approved?: unknown; draft?: unknown } | undefined;
   const project = str((body.context as Json | undefined)?.project, 1500);
@@ -634,7 +635,7 @@ Deno.serve(async (req: Request) => {
   let decision: { approved: boolean; draft?: string } | null = null;
 
   const plan = await getPlanSlug(user.id);
-  const model = modelForPlan(plan.slug);
+  const model = modelForPlan(plan.slug, str(body.model, 10));
 
   if (runId) {
     if (!approval || typeof approval.approved !== 'boolean') return json({ error: 'Missing approval decision.' }, 400);

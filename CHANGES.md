@@ -57,3 +57,14 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 - Telegram replaces WhatsApp. Connectors use icon tiles. To use an official logo, set `logo` on the connector in `src/connectors/catalog.ts`.
 - Deploy: run migration `00019`, deploy `v1-agent-run` (secrets `GEMINI_API_KEY`, `SB_URL`, `SB_SERVICE_ROLE_KEY`), then redeploy on Vercel.
 - Not build-tested here (no npm access). Only syntax and import checks, plus fake-Gemini tests of the function.
+
+## Polish update
+
+- Research is now **Explore** (`/explore`): general capability cards (Companion, Research, Write, Learn, Code, Draft, Summarise, Image, Humanize, Project). `/research` redirects there.
+- Home shortcuts and sample tasks show only until someone has chatted (device flag, plus a check of saved chats). After that, a minimal "What's on your mind?" home.
+- Composer: dictation (mic, browser speech recognition) and a three-dot menu with Web search, Image generation, Model (Smart/Fast), Design systems and Plugins (both "Soon").
+- Memory page redone: Use-memory switch, remembered notes (add/forget), editable "About you", reset. Memory is also saved by the agent on request (`notes`).
+- Settings (`/settings`) and Privacy and data (`/settings/privacy`): theme, model, memory, export, reset memory, delete all chats. Admin console link appears for admins.
+- Thinking phases (Reckoning, Blushing, Pondering...), page and message animations, reduced-motion respected.
+- `v1-agent-run`: rate limits now say "Green is getting a lot of traffic right now"; accepts `model` and `memory` preferences. Redeploy it.
+- Admin: sign in at `/ops/login`. The account needs `role = 'super_admin'` in `profiles`, and `v1-admin-check` must be deployed.

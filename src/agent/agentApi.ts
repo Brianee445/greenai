@@ -16,6 +16,8 @@ export interface AgentRequest {
   runId?: string;
   approval?: { approved: boolean; draft?: string };
   tools?: string[];
+  model?: 'smart' | 'fast';
+  memory?: boolean;
   context?: { project?: string };
 }
 
