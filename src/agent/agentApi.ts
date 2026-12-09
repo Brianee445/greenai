@@ -1,8 +1,18 @@
 import { supabase } from '../lib/supabase';
 import type { AgentEvent } from './types';
 
+export interface AgentAttachment {
+  name: string;
+  kind: 'text' | 'image';
+  text?: string; // extracted text for documents
+  mime?: string; // images
+  data?: string; // images, base64 without the data: prefix
+}
+
 export interface AgentRequest {
-  task?: string;
+  message?: string;
+  history?: { role: 'user' | 'model'; text: string }[];
+  attachments?: AgentAttachment[];
   runId?: string;
   approval?: { approved: boolean; draft?: string };
   tools?: string[];
@@ -17,7 +27,7 @@ export async function streamAgent(
 ): Promise<void> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (!token) throw new Error('Please sign in to use the agent.');
+  if (!token) throw new Error('Please sign in to chat with Green AI.');
 
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/v1-agent-run`, {
     method: 'POST',

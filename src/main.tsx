@@ -34,7 +34,7 @@ import { HumanizeScreen } from './screens/HumanizeScreen';
 import { ResearchScreen } from './screens/ResearchScreen';
 import { ConnectScreen } from './screens/ConnectScreen';
 import { MemoryScreen } from './screens/MemoryScreen';
-import App from './App';
+import { HistoryScreen } from './screens/HistoryScreen';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -53,12 +53,13 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/billing" element={<BillingPage />} />
               <Route element={<AppShell />}>
                 <Route index element={<Navigate to="/agent" replace />} />
-                <Route path="agent" element={<AgentScreen />} />
                 <Route path="agent/project" element={<ProjectScreen />} />
+                <Route path="agent/:threadId?" element={<AgentScreen />} />
                 <Route path="humanize" element={<HumanizeScreen />} />
                 <Route path="research" element={<ResearchScreen />} />
-                <Route path="companion" element={<App forceCompanion />} />
-                <Route path="chat" element={<App />} />
+                <Route path="history" element={<HistoryScreen />} />
+                <Route path="companion" element={<Navigate to="/agent" replace />} />
+                <Route path="chat" element={<Navigate to="/agent" replace />} />
                 <Route path="connect" element={<ConnectScreen />} />
                 <Route path="memory" element={<MemoryScreen />} />
               </Route>

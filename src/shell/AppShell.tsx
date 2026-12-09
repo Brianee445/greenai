@@ -1,10 +1,10 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { Brain, Heart, Leaf, Plug, Search, Sparkles, type LucideIcon } from 'lucide-react';
+import { Brain, History, Leaf, Plug, Search, Sparkles, type LucideIcon } from 'lucide-react';
 
 const TABS: { to: string; label: string; Icon: LucideIcon }[] = [
   { to: '/agent', label: 'Agent', Icon: Sparkles },
   { to: '/research', label: 'Research', Icon: Search },
-  { to: '/companion', label: 'Companion', Icon: Heart },
+  { to: '/history', label: 'Chats', Icon: History },
   { to: '/connect', label: 'Connect', Icon: Plug },
   { to: '/memory', label: 'Memory', Icon: Brain },
 ];

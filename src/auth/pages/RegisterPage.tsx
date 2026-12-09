@@ -1,27 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';
-import { GoogleButton, OrDivider } from '../components/AuthControls';
 import { useAuth } from '../hooks/useAuth';
 import { signUpSchema, type SignUpInput } from '../utils/validation';
 import { getAuthErrorMessage } from '../utils/errors';
 
 export function RegisterPage() {
-  const { signUp, signInWithGoogle } = useAuth();
+  const { signUp } = useAuth();
   const [form, setForm] = useState<SignUpInput>({ email: '', password: '', confirmPassword: '' });
   const [errors, setErrors] = useState<Partial<Record<keyof SignUpInput, string>>>({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
-
-  const handleGoogle = async () => {
-    setServerError('');
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setServerError(getAuthErrorMessage(err));
-    }
-  };
 
   const handleChange = (field: keyof SignUpInput, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -82,8 +72,6 @@ export function RegisterPage() {
 
   return (
     <AuthLayout title="Create your account" subtitle="Join Green AI and start exploring">
-      <GoogleButton label="Sign up with Google" onClick={handleGoogle} />
-      <OrDivider />
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="email" className="block text-sm font-medium text-fg mb-1.5">

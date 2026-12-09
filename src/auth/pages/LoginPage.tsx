@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';
-import { AuthField, AuthSubmit, GoogleButton, OrDivider } from '../components/AuthControls';
+import { AuthField, AuthSubmit } from '../components/AuthControls';
 import { useAuth } from '../hooks/useAuth';
 import { signInSchema, type SignInInput } from '../utils/validation';
 import { getAuthErrorMessage } from '../utils/errors';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { signIn, signInWithGoogle } = useAuth();
+  const { signIn } = useAuth();
   const [form, setForm] = useState<SignInInput>({ email: '', password: '' });
   const [errors, setErrors] = useState<Partial<Record<keyof SignInInput, string>>>({});
   const [serverError, setServerError] = useState('');
@@ -18,15 +18,6 @@ export function LoginPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
     if (serverError) setServerError('');
-  };
-
-  const handleGoogle = async () => {
-    setServerError('');
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setServerError(getAuthErrorMessage(err));
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -59,8 +50,6 @@ export function LoginPage() {
 
   return (
     <AuthLayout title="Welcome back" subtitle="Sign in to your Green AI account">
-      <GoogleButton onClick={handleGoogle} />
-      <OrDivider />
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <AuthField
           id="email"

@@ -47,3 +47,13 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 ## Tested / not tested
 - Tested: the function's loop, approval pause/resume, double-resume guard, decline, memory write, step cap and quota/charge-once logic, against a scripted fake Gemini and fake database (all passed)
 - Not tested: real Gemini calls, real Supabase, the browser UI, `npm run build`
+
+## Agent chat update
+
+- The Agent screen is now the chat. Sending a message hides the shortcuts and sample tasks and turns the screen into a thread at `/agent/:threadId`. Threads persist in `conversations` and `messages`, listed at `/history` (Chats tab).
+- Removed: the old chat UI, the Companion screen and tab, voice notes and audio upload, Google sign-in.
+- Every message goes straight to `v1-agent-run` (Gemini). No scripted replies. Memory is read or saved only when the user asks.
+- `vercel.json` rewrites all paths to `index.html`, so refreshing any page no longer 404s.
+- Telegram replaces WhatsApp. Connectors use icon tiles. To use an official logo, set `logo` on the connector in `src/connectors/catalog.ts`.
+- Deploy: run migration `00019`, deploy `v1-agent-run` (secrets `GEMINI_API_KEY`, `SB_URL`, `SB_SERVICE_ROLE_KEY`), then redeploy on Vercel.
+- Not build-tested here (no npm access). Only syntax and import checks, plus fake-Gemini tests of the function.

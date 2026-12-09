@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { PrimaryButton, OutlineButton, Screen, ScreenHeader } from '../shell/ui';
 import { AccountMenu } from '../shell/AccountMenu';
 import { useUserMemory, type UserMemory } from '../memory/useUserMemory';
-import { clearConversationMemory } from '../utils/memoryUtils';
 
 const FIELDS: { key: keyof UserMemory; label: string; placeholder: string }[] = [
   { key: 'projectTopic', label: 'Project topic', placeholder: 'Add your topic' },
@@ -29,9 +28,8 @@ export function MemoryScreen() {
   };
 
   const onClear = async () => {
-    if (!window.confirm('Clear everything Green AI remembers about you?')) return;
+    if (!window.confirm('Clear everything saved on your Memory page?')) return;
     await clear();
-    clearConversationMemory();
     setDraft({ projectTopic: '', department: '', supervisorStyle: '', writingStyle: '' });
   };
 

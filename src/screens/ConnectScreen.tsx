@@ -33,8 +33,8 @@ export function ConnectScreen() {
           const on = c.kind === 'builtin' && enabled.includes(c.id);
           return (
             <li key={c.id} className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-accent/60 text-sm font-semibold text-accent-ink">
-                {c.letter}
+              <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${c.logo ? 'bg-surface-2' : c.tone}`}>
+                {c.logo ? <img src={c.logo} alt="" className="h-7 w-7 object-contain" /> : <c.icon className="h-6 w-6" />}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold leading-tight">{c.name}</p>

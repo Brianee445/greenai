@@ -1,24 +1,33 @@
+import {
+  CalendarDays, FileText, FolderOpen, Globe, Image as ImageIcon, Mail, Music, Send, Smile, StickyNote, BookOpen,
+  type LucideIcon,
+} from 'lucide-react';
+
 export interface ConnectorDef {
   id: string;
   name: string;
   description: string;
-  letter: string;
+  icon: LucideIcon;
+  /** Tailwind classes for the icon tile */
+  tone: string;
+  /** Optional official logo (path or URL); replaces the icon when set */
+  logo?: string;
   /** builtin: works today without sign-in to a third party; oauth: needs the connectors backend */
   kind: 'builtin' | 'oauth';
 }
 
 export const CONNECTORS: ConnectorDef[] = [
-  { id: 'google-drive', name: 'Google Drive and Docs', description: 'Read and continue project', letter: 'G', kind: 'oauth' },
-  { id: 'pdf', name: 'PDF Reader', description: 'Read uploaded files', letter: 'P', kind: 'builtin' },
-  { id: 'search', name: 'Web and Scholar search', description: 'Papers and current info', letter: 'W', kind: 'builtin' },
-  { id: 'whatsapp', name: 'WhatsApp', description: 'Send summaries, chat', letter: 'W', kind: 'oauth' },
-  { id: 'calendar', name: 'Calendar', description: 'Meeting and defense reminders', letter: 'C', kind: 'oauth' },
-  { id: 'notion', name: 'Notion', description: 'Organise project notes', letter: 'N', kind: 'oauth' },
-  { id: 'zotero', name: 'Zotero / Mendeley', description: 'APA references', letter: 'Z', kind: 'oauth' },
-  { id: 'music', name: 'Spotify / YouTube Music', description: 'Calm music', letter: 'S', kind: 'oauth' },
-  { id: 'mood', name: 'Mood Tracker', description: 'Stress patterns', letter: 'M', kind: 'oauth' },
-  { id: 'gmail', name: 'Gmail', description: 'Summarise and draft replies', letter: 'G', kind: 'oauth' },
-  { id: 'image', name: 'Image Generation', description: 'Diagrams and visuals', letter: 'I', kind: 'builtin' },
+  { id: 'google-drive', name: 'Google Drive and Docs', description: 'Read and continue project', icon: FolderOpen, tone: 'bg-amber-500/15 text-amber-500', kind: 'oauth' },
+  { id: 'pdf', name: 'PDF Reader', description: 'Read uploaded files', icon: FileText, tone: 'bg-rose-500/15 text-rose-500', kind: 'builtin' },
+  { id: 'search', name: 'Web and Scholar search', description: 'Papers and current info', icon: Globe, tone: 'bg-sky-500/15 text-sky-500', kind: 'builtin' },
+  { id: 'telegram', name: 'Telegram', description: 'Send summaries, chat', icon: Send, tone: 'bg-blue-500/15 text-blue-500', kind: 'oauth' },
+  { id: 'calendar', name: 'Calendar', description: 'Meeting and defense reminders', icon: CalendarDays, tone: 'bg-blue-500/15 text-blue-400', kind: 'oauth' },
+  { id: 'notion', name: 'Notion', description: 'Organise project notes', icon: StickyNote, tone: 'bg-zinc-500/20 text-fg', kind: 'oauth' },
+  { id: 'zotero', name: 'Zotero / Mendeley', description: 'APA references', icon: BookOpen, tone: 'bg-red-500/15 text-red-500', kind: 'oauth' },
+  { id: 'music', name: 'Spotify / YouTube Music', description: 'Calm music', icon: Music, tone: 'bg-emerald-500/15 text-emerald-500', kind: 'oauth' },
+  { id: 'mood', name: 'Mood Tracker', description: 'Stress patterns', icon: Smile, tone: 'bg-violet-500/15 text-violet-500', kind: 'oauth' },
+  { id: 'gmail', name: 'Gmail', description: 'Summarise and draft replies', icon: Mail, tone: 'bg-red-500/15 text-red-400', kind: 'oauth' },
+  { id: 'image', name: 'Image Generation', description: 'Diagrams and visuals', icon: ImageIcon, tone: 'bg-fuchsia-500/15 text-fuchsia-500', kind: 'builtin' },
 ];
 
 const KEY = 'greenai-enabled-tools';
