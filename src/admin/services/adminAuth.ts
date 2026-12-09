@@ -2,7 +2,7 @@ import './passcode';
 import { supabase } from '../../lib/supabase';
 import type { AdminProfile } from '../types';
 
-const FUNCTIONS_URL = import.meta.env.VITE_SUPABASE_FUNCTIONS_URL;
+import { FUNCTIONS_URL } from './functionsUrl';
 
 interface CheckAdminResponse {
   profile: AdminProfile;

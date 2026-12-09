@@ -1,7 +1,7 @@
 import { supabase } from '../../lib/supabase';
 import type { Profile } from '../../types/database';
 
-const FUNCTIONS_URL = import.meta.env.VITE_SUPABASE_FUNCTIONS_URL;
+import { FUNCTIONS_URL } from './functionsUrl';
 
 interface PaginatedResponse<T> {
   users: (Profile & T)[];

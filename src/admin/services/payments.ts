@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase';
 
-const FUNCTIONS_URL = import.meta.env.VITE_SUPABASE_FUNCTIONS_URL;
+import { FUNCTIONS_URL } from './functionsUrl';
 
 export interface PaymentFunnel {
   total_attempts: number;

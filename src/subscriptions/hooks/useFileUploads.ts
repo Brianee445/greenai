@@ -54,7 +54,7 @@ export function useFileUploads() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token ?? '';
 
-      const functionsUrl = import.meta.env.VITE_SUPABASE_FUNCTIONS_URL;
+      const functionsUrl = import.meta.env.VITE_SUPABASE_FUNCTIONS_URL || `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 
       const storageResponse = await fetch(`${supabaseUrl}/storage/v1/object/${storageBucket}/${filePath}`, {

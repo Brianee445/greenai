@@ -7,7 +7,7 @@ import type {
   UsageRecordResponse,
 } from '../types';
 
-const FUNCTIONS_URL = import.meta.env.VITE_SUPABASE_FUNCTIONS_URL;
+import { FUNCTIONS_URL } from '../../admin/services/functionsUrl';
 
 async function callFunction<T>(name: string, options?: {
   method?: string;
