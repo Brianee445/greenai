@@ -1,3 +1,4 @@
+import './passcode';
 import { supabase } from '../../lib/supabase';
 import type { AdminProfile } from '../types';
 

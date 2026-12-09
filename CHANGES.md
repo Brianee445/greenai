@@ -68,3 +68,9 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 - Thinking phases (Reckoning, Blushing, Pondering...), page and message animations, reduced-motion respected.
 - `v1-agent-run`: rate limits now say "Green is getting a lot of traffic right now"; accepts `model` and `memory` preferences. Redeploy it.
 - Admin: sign in at `/ops/login`. The account needs `role = 'super_admin'` in `profiles`, and `v1-admin-check` must be deployed.
+
+## Admin passcode
+
+- Set a Supabase secret `ADMIN_PASSCODE`. Anyone signed in who enters it at `/ops/login` gets full admin. Change the secret and every holder is locked out on their next request. The `profiles.role` route still works but is no longer needed.
+- Redeploy all `v1-admin-*` functions (they share `_shared/admin.ts`).
+- Brute-force protection is the existing per-IP rate limit. The passcode is kept in sessionStorage and sent as the `x-admin-passcode` header.

@@ -89,6 +89,16 @@ async function checkRateLimit(
   });
 }
 
+function passcodeMatches(given: string | null): boolean {
+  const secret = Deno.env.get('ADMIN_PASSCODE') ?? '';
+  if (!secret || !given) return false;
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(secret);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  return diff === 0;
+}
+
 export async function requireAdmin(
   supabase: ReturnType<typeof createClient>,
   req: Request,
@@ -110,11 +120,26 @@ export async function requireAdmin(
     await checkRateLimit(supabase, ip, endpoint);
   }
 
-  const { data: profile } = await supabase
+  let { data: profile } = await supabase
     .from('profiles')
     .select('*')
     .eq('id', user.id)
     .single();
+
+  // Passcode access: anyone signed in who sends the current ADMIN_PASSCODE (a Supabase secret)
+  // gets full admin. Change the secret and every passcode holder loses access.
+  const passOk = passcodeMatches(req.headers.get('x-admin-passcode'));
+  if (passOk) {
+    if (profile?.suspended_at || profile?.deleted_at) throw new AuthError('Not authorized', 403);
+    profile = {
+      ...(profile ?? {}),
+      id: user.id,
+      email: profile?.email ?? user.email ?? '',
+      display_name: profile?.display_name ?? null,
+      role: 'super_admin',
+      valid_from: null,
+    };
+  }
 
   if (!profile) throw new AuthError('Profile not found', 401);
   if (profile.role === 'user') throw new AuthError('Not authorized', 403);
@@ -174,7 +199,7 @@ export async function requireAdmin(
 export function corsHeaders(origin?: string): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin ?? '*',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-admin-passcode',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   };
 }

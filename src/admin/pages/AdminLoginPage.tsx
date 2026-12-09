@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Shield } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { checkAdminStatus } from '../services/adminAuth';
+import { setAdminPasscode } from '../services/passcode';
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passcode, setPasscode] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -21,13 +23,15 @@ export function AdminLoginPage() {
       const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) throw signInError;
 
+      setAdminPasscode(passcode.trim());
       await checkAdminStatus(data?.session?.access_token);
       navigate('/ops/dashboard', { replace: true });
     } catch (err) {
+      setAdminPasscode('');
       await supabase.auth.signOut().catch(() => {});
       const message = err instanceof Error ? err.message : 'Login failed';
       setError(message === 'Not authorized'
-        ? 'This account does not have admin access. Please use the regular login page.'
+        ? 'Wrong passcode, or this account has no admin access.'
         : message);
     } finally {
       setSubmitting(false);
@@ -77,6 +81,21 @@ export function AdminLoginPage() {
               placeholder="Enter your password"
               autoComplete="current-password"
               required
+            />
+          </div>
+
+          <div>
+            <label htmlFor="passcode" className="block text-sm font-medium text-gray-400 mb-1">
+              Admin passcode
+            </label>
+            <input
+              id="passcode"
+              type="password"
+              value={passcode}
+              onChange={(e) => setPasscode(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-lg border border-gray-700 bg-gray-800 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+              placeholder="Passcode"
+              autoComplete="off"
             />
           </div>
 
