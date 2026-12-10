@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import type { ChatMessage, MessageStatus, ThreadSummary } from './types';
+import type { Attachment, ChatMessage, ChatMode, MessageStatus, ThreadSummary } from './types';
 
 // Threads reuse the existing `conversations` and `messages` tables, so the admin
 // conversation viewer keeps working. Agent details live in messages.metadata.
@@ -8,6 +8,7 @@ const db = supabase as never as {
 };
 
 interface MessageRow {
+  mode?: string | null;
   id: string;
   role: string;
   content: string;
@@ -30,14 +31,14 @@ export async function listThreads(userId: string): Promise<ThreadSummary[]> {
   }));
 }
 
-export async function loadThread(id: string): Promise<{ title: string; messages: ChatMessage[] } | null> {
+export async function loadThread(id: string): Promise<{ title: string; mode: ChatMode; messages: ChatMessage[] } | null> {
   const { data: conv, error: convErr } = await db.from('conversations').select('id,title').eq('id', id).maybeSingle();
   if (convErr) throw convErr;
   if (!conv) return null;
 
   const { data, error } = await db
     .from('messages')
-    .select('id,role,content,metadata,created_at')
+    .select('id,role,content,metadata,created_at,mode')
     .eq('conversation_id', id)
     .order('created_at', { ascending: true });
   if (error) throw error;
@@ -51,6 +52,7 @@ export async function loadThread(id: string): Promise<{ title: string; messages:
         text: r.content,
         createdAt: new Date(r.created_at).getTime(),
         attachmentNames: (meta.attachmentNames as string[] | undefined) ?? undefined,
+        attachments: (meta.attachments as Attachment[] | undefined) ?? undefined,
       };
     }
     return {
@@ -68,7 +70,8 @@ export async function loadThread(id: string): Promise<{ title: string; messages:
       error: (meta.error as string | undefined) ?? undefined,
     };
   });
-  return { title: (conv as { title: string }).title, messages };
+  const lastMode = [...((data ?? []) as MessageRow[])].reverse().find((r) => r.role === 'user' && (r.mode === 'companion' || r.mode === 'humanize'));
+  return { title: (conv as { title: string }).title, mode: (lastMode?.mode as ChatMode | undefined) ?? '', messages };
 }
 
 export async function createThread(userId: string, id: string, title: string): Promise<void> {
@@ -81,10 +84,18 @@ export async function touchThread(id: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function saveMessage(userId: string, threadId: string, m: ChatMessage): Promise<void> {
+/** Keep readable file contents (not image bytes) so later turns and reloads still have them. */
+function storable(files: Attachment[] | undefined): Attachment[] | undefined {
+  const keep = (files ?? [])
+    .filter((f) => f.kind === 'text')
+    .map((f) => ({ name: f.name, kind: f.kind, source: f.source, ...(f.source === 'zip' ? { entries: f.entries } : { text: f.text }) }));
+  return keep.length ? (keep as Attachment[]) : undefined;
+}
+
+export async function saveMessage(userId: string, threadId: string, m: ChatMessage, mode: ChatMode = ''): Promise<void> {
   const metadata =
     m.role === 'user'
-      ? { attachmentNames: m.attachmentNames ?? [] }
+      ? { attachmentNames: m.attachmentNames ?? [], attachments: storable(m.attachments) ?? null }
       : {
           status: m.status,
           steps: m.steps ?? [],
@@ -102,7 +113,7 @@ export async function saveMessage(userId: string, threadId: string, m: ChatMessa
       user_id: userId,
       role: m.role === 'user' ? 'user' : 'ai',
       content: m.text,
-      mode: 'agent',
+      mode: m.role === 'user' ? mode || 'agent' : 'agent',
       metadata,
       created_at: new Date(m.createdAt).toISOString(),
     },
@@ -114,4 +125,23 @@ export async function saveMessage(userId: string, threadId: string, m: ChatMessa
 export async function deleteThread(id: string): Promise<void> {
   const { error } = await db.from('conversations').delete().eq('id', id);
   if (error) throw error;
+}
+
+/** Every artifact the user has had written, newest version of each, across all chats. */
+export async function listArtifactMessages(userId: string): Promise<{ id: string; conversationId: string; content: string; createdAt: number }[]> {
+  const { data, error } = await db
+    .from('messages')
+    .select('id,conversation_id,content,created_at')
+    .eq('user_id', userId)
+    .eq('role', 'ai')
+    .ilike('content', '%<artifact%')
+    .order('created_at', { ascending: true })
+    .limit(300);
+  if (error) throw error;
+  return ((data ?? []) as { id: string; conversation_id: string; content: string; created_at: string }[]).map((r) => ({
+    id: r.id,
+    conversationId: r.conversation_id,
+    content: r.content,
+    createdAt: new Date(r.created_at).getTime(),
+  }));
 }

@@ -1,11 +1,12 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { CopilotPill } from './CopilotPill';
-import { Brain, Compass, History, Leaf, Plug, Sparkles, type LucideIcon } from 'lucide-react';
+import { Brain, Compass, FileCode2, History, Leaf, Plug, Sparkles, type LucideIcon } from 'lucide-react';
 
 const TABS: { to: string; label: string; Icon: LucideIcon }[] = [
   { to: '/agent', label: 'Agent', Icon: Sparkles },
   { to: '/explore', label: 'Explore', Icon: Compass },
   { to: '/history', label: 'Chats', Icon: History },
+  { to: '/artifacts', label: 'Artifacts', Icon: FileCode2 },
   { to: '/connect', label: 'Connect', Icon: Plug },
   { to: '/memory', label: 'Memory', Icon: Brain },
 ];
@@ -13,8 +14,6 @@ const TABS: { to: string; label: string; Icon: LucideIcon }[] = [
 export function AppShell() {
   const { pathname } = useLocation();
   const section = pathname.split('/')[1] || 'agent';
-  // Inside a chat the tabs fold into the draggable pill.
-  const inChat = /^\/agent\/(?!project$)[^/]+$/.test(pathname);
   return (
     <div className="flex h-full flex-col bg-bg text-fg lg:flex-row">
       {/* Desktop rail */}
@@ -45,28 +44,7 @@ export function AppShell() {
         <Outlet />
       </main>
 
-      {inChat && <CopilotPill tabs={TABS} />}
-
-      {/* Mobile bottom nav */}
-      <nav
-        aria-label="Primary"
-        className={`${inChat ? 'hidden' : 'grid'} shrink-0 grid-cols-5 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden`}
-      >
-        {TABS.map(({ to, label, Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              `flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition ${
-                isActive ? 'text-accent-ink' : 'text-muted'
-              }`
-            }
-          >
-            <Icon className="h-6 w-6" />
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+      <CopilotPill tabs={TABS} />
     </div>
   );
 }

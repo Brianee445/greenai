@@ -6,8 +6,9 @@ import type { AgentEvent } from '../agent/types';
 import { useAuth } from '../auth/hooks/useAuth';
 import { getSettings } from '../settings/settings';
 import { markChatted } from './chatFlag';
+import { attachmentText } from './files';
 import { createThread, loadThread, saveMessage, touchThread } from './threadStore';
-import type { Attachment, ChatMessage } from './types';
+import type { Attachment, ChatMessage, ChatMode } from './types';
 
 const newId = () => crypto.randomUUID();
 
@@ -54,17 +55,27 @@ function applyEvent(m: ChatMessage, e: AgentEvent): ChatMessage {
 const toHistory = (messages: ChatMessage[]) =>
   messages
     .filter((m) => m.text.trim() && m.status !== 'running')
-    .map((m) => ({ role: m.role === 'user' ? ('user' as const) : ('model' as const), text: m.text }));
+    .map((m) => ({
+      role: m.role === 'user' ? ('user' as const) : ('model' as const),
+      // Earlier uploads stay in context for follow-up questions.
+      text:
+        m.role === 'user' && m.attachments?.length
+          ? [m.text, ...m.attachments.filter((a) => a.kind === 'text').map((a) => `[Attached file: ${a.name}]\n${attachmentText(a)}`)].join('\n\n')
+          : m.text,
+    }));
 
 const toRequestAttachments = (files: Attachment[]): AgentAttachment[] =>
   files.map((f) => ({ name: f.name, kind: f.kind, text: f.text, mime: f.mime, data: f.data }));
 
-export function useAgentChat(routeThreadId: string | undefined, onThreadCreated: (id: string) => void) {
+export function useAgentChat(routeThreadId: string | undefined, onThreadCreated: (id: string) => void, initialMode: ChatMode = '') {
   const { user } = useAuth();
   const userId = user?.id;
 
   const [threadId, setThreadId] = useState<string | null>(routeThreadId ?? null);
   const [title, setTitle] = useState('');
+  const [mode, setMode] = useState<ChatMode>(initialMode);
+  const modeRef = useRef<ChatMode>(initialMode);
+  modeRef.current = mode;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(Boolean(routeThreadId));
   const [loadError, setLoadError] = useState('');
@@ -89,6 +100,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
     if (!routeThreadId) {
       setMessages([]);
       setTitle('');
+      setMode(initialMode);
       setLoading(false);
       return;
     }
@@ -105,6 +117,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
         else {
           setMessages(t.messages);
           setTitle(t.title);
+          setMode(t.mode);
         }
       })
       .catch((e) => {
@@ -132,6 +145,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
         else {
           setMessages(t.messages);
           setTitle(t.title);
+          setMode(t.mode);
         }
       })
       .catch((e) => {
@@ -153,7 +167,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
     (m: ChatMessage) => {
       const id = threadIdRef.current;
       if (!userId || !id) return;
-      saveMessage(userId, id, m)
+      saveMessage(userId, id, m, modeRef.current)
         .then(() => touchThread(id))
         .catch((e) => console.error('Could not save message:', e));
     },
@@ -174,7 +188,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
 
       try {
         await streamAgent(
-          { ...body, tools: readEnabledTools(), model: getSettings().model, memory: getSettings().memory },
+          { ...body, tools: readEnabledTools(), model: getSettings().model, memory: getSettings().memory, mode: modeRef.current || undefined },
           (e) => {
             if (ctrl.signal.aborted) return;
             cur = applyEvent(cur, e);
@@ -288,5 +302,5 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
     persist(stopped);
   }, [persist]);
 
-  return { threadId, title, messages, loading, loadError, busy, send, decide, retry, stop };
+  return { mode, setMode, threadId, title, messages, loading, loadError, busy, send, decide, retry, stop };
 }

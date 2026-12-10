@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Code2, Copy, Download, Eye, Play, X } from 'lucide-react';
 import type { Artifact } from './artifacts';
 import { CodeView } from './CodeView';
@@ -14,7 +14,7 @@ function Frame({ srcDoc, title }: { srcDoc: string; title: string }) {
   return <iframe title={title} sandbox={FRAME_SANDBOX} srcDoc={srcDoc} className="h-full w-full rounded-xl border border-line bg-white" />;
 }
 
-export function ArtifactPanel({ artifact, onClose }: { artifact: Artifact; onClose: () => void }) {
+export function ArtifactPanel({ artifact, onClose, extra }: { artifact: Artifact; onClose: () => void; extra?: ReactNode }) {
   const streaming = !artifact.complete;
   const previewable = hasPreview(artifact);
   const [tab, setTab] = useState<'code' | 'preview'>('code');
@@ -62,6 +62,7 @@ export function ArtifactPanel({ artifact, onClose }: { artifact: Artifact; onClo
             {streaming ? ' · writing…' : ''}
           </p>
         </div>
+        {extra}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
@@ -120,8 +121,10 @@ export function ArtifactPanel({ artifact, onClose }: { artifact: Artifact; onClo
         {tab === 'code' || !previewable ? (
           <CodeView filename={artifact.filename} language={artifact.language} content={artifact.content} streaming={streaming} />
         ) : artifact.type === 'markdown' ? (
-          <div className="h-full overflow-y-auto rounded-xl border border-line bg-surface p-5">
-            <Markdown text={artifact.content} />
+          <div className="h-full overflow-y-auto rounded-xl bg-neutral-200/70 p-2 sm:p-4 dark:bg-neutral-800/60">
+            <article className="mx-auto min-h-full max-w-[820px] rounded-lg bg-white px-6 py-8 shadow-xl shadow-black/20 sm:px-12 sm:py-12">
+              <Markdown text={artifact.content} variant="doc" />
+            </article>
           </div>
         ) : (
           <Frame key={runKey} srcDoc={srcDoc} title={artifact.title} />

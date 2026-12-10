@@ -181,7 +181,7 @@ export function Composer({
             e.preventDefault();
             submit();
           }}
-          className="flex items-end gap-1 rounded-[28px] border border-line bg-surface p-2"
+          className={`glow-ring ${busy ? 'glow-busy' : ''} flex items-end gap-1 rounded-[28px] border border-line bg-surface p-2`}
         >
           <input ref={fileRef} type="file" accept={ACCEPT} multiple hidden onChange={(e) => void pick(e.target.files)} />
           <button type="button" aria-label="Attach a file" onClick={() => fileRef.current?.click()} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line text-fg transition hover:bg-surface-2">

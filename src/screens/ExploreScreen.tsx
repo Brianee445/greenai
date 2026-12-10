@@ -11,10 +11,11 @@ interface Capability {
   /** a route to open, or a starter message for the agent */
   to?: string;
   prompt?: string;
+  mode?: 'companion' | 'humanize';
 }
 
 const CAPABILITIES: Capability[] = [
-  { label: 'Companion', hint: 'Talk it through, no judgement', Icon: Heart, tone: 'bg-rose-500/15 text-rose-500', prompt: "I'd like to talk something through. Be a warm, patient listener." },
+  { label: 'Companion', hint: 'Talk it through, no judgement', Icon: Heart, tone: 'bg-rose-500/15 text-rose-500', mode: 'companion' },
   { label: 'Research', hint: 'Sources you can check', Icon: Search, tone: 'bg-sky-500/15 text-sky-500', prompt: 'Research this for me and give sources with links: ' },
   { label: 'Write', hint: 'Essays, posts, anything', Icon: PenLine, tone: 'bg-amber-500/15 text-amber-500', prompt: 'Help me write ' },
   { label: 'Learn', hint: 'Explain it simply', Icon: Lightbulb, tone: 'bg-yellow-500/15 text-yellow-500', prompt: 'Explain this to me simply, with an example: ' },
@@ -22,13 +23,13 @@ const CAPABILITIES: Capability[] = [
   { label: 'Draft a message', hint: 'Email or Telegram', Icon: Mail, tone: 'bg-red-500/15 text-red-400', prompt: 'Draft a message for me. Who is it to, and what should it say? ' },
   { label: 'Summarise a file', hint: 'PDF, notes or text', Icon: FileText, tone: 'bg-emerald-500/15 text-emerald-500', prompt: 'Summarise the attached file in a few clear points.' },
   { label: 'Create an image', hint: 'Diagrams and visuals', Icon: ImageIcon, tone: 'bg-fuchsia-500/15 text-fuchsia-500', prompt: 'Create an image of ' },
-  { label: 'Humanize', hint: 'Rewrite in your voice', Icon: Sparkles, tone: 'bg-accent/15 text-accent-ink', to: '/humanize' },
+  { label: 'Humanize', hint: 'Rewrite in your voice', Icon: Sparkles, tone: 'bg-accent/15 text-accent-ink', mode: 'humanize', prompt: '' },
   { label: 'Project', hint: 'Plan long work in stages', Icon: BookOpen, tone: 'bg-blue-500/15 text-blue-500', to: '/agent/project' },
 ];
 
 export function ExploreScreen() {
   const navigate = useNavigate();
-  const open = (c: Capability) => (c.to ? navigate(c.to) : navigate('/agent', { state: { prefill: c.prompt } }));
+  const open = (c: Capability) => (c.to ? navigate(c.to) : navigate('/agent', { state: { prefill: c.prompt, mode: c.mode } }));
 
   return (
     <Screen>

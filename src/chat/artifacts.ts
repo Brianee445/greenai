@@ -37,7 +37,11 @@ export function extensionFor(a: Pick<Artifact, 'type' | 'language'>): string {
   return EXT[a.language.toLowerCase()] ?? 'txt';
 }
 
-function clean(content: string): string {
+// Emojis are not allowed in work product; icons must come from real icon packs.
+const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2B55}\u{FE0F}\u{200D}]/gu;
+
+function clean(content: string, type: ArtifactType): string {
+  if (type !== 'markdown') content = content.replace(EMOJI, '');
   // Models sometimes wrap the file in a code fence anyway.
   const lines = content.replace(/^\n+/, '').split('\n');
   if (/^```/.test(lines[0] ?? '')) lines.shift();
@@ -69,7 +73,7 @@ export function splitMessage(messageId: string, text: string): Segment[] {
       title: a.title || a.filename || 'Untitled',
       language: (a.language || (type === 'html' ? 'html' : type === 'svg' ? 'svg' : type === 'markdown' ? 'markdown' : 'text')).toLowerCase(),
       filename: '',
-      content: clean(body),
+      content: clean(body, type),
       complete,
       version: 1,
     };

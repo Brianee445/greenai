@@ -22,7 +22,7 @@ export function CopilotPill({ tabs }: { tabs: { to: string; label: string; Icon:
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ startY: number; startTop: number; moved: boolean } | null>(null);
 
-  const clamp = (v: number) => Math.min(Math.max(v, 72), window.innerHeight - SIZE - 150);
+  const clamp = (v: number) => Math.min(Math.max(v, 64), window.innerHeight - SIZE - 24);
 
   useEffect(() => {
     const onResize = () => setY((v) => clamp(v));

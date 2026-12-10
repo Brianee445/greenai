@@ -1,6 +1,6 @@
 import type { Artifact } from './artifacts';
 
-function save(blob: Blob, filename: string) {
+export function save(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;
@@ -19,49 +19,91 @@ export function downloadArtifact(a: Artifact) {
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Minimal Markdown to HTML for documents (headings, lists, bold, code, paragraphs). */
+const slug = (t: string) => t.toLowerCase().replace(/[`*_~[\]()]/g, '').replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '-');
+
+/** Markdown to HTML for exported documents: headings, nested lists, tables, quotes, rules, code. */
 export function markdownToHtml(md: string): string {
   const inline = (t: string) =>
     escapeHtml(t)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-      .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
+      .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+      .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+      .replace(/\[([^\]]+)\]\((#[^)\s]+|https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
   const out: string[] = [];
-  let list: 'ul' | 'ol' | null = null;
-  let code = false;
-  const closeList = () => {
-    if (list) out.push(`</${list}>`);
-    list = null;
+  const stack: { tag: 'ul' | 'ol'; indent: number }[] = [];
+  const closeTo = (indent: number) => {
+    while (stack.length && stack[stack.length - 1].indent > indent) out.push(`</li></${stack.pop()!.tag}>`);
   };
-  for (const line of md.replace(/\r\n/g, '\n').split('\n')) {
-    if (line.trimStart().startsWith('```')) {
-      closeList();
-      out.push(code ? '</pre>' : '<pre>');
-      code = !code;
+  const closeAll = () => closeTo(-1);
+  const lines = md.replace(/\r\n/g, '\n').split('\n');
+  let code = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trimStart().startsWith('```')) { closeAll(); out.push(code ? '</pre>' : '<pre>'); code = !code; continue; }
+    if (code) { out.push(escapeHtml(line)); continue; }
+    const li = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(line);
+    if (li) {
+      const indent = li[1].replace(/\t/g, '  ').length;
+      const tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+      const top = stack[stack.length - 1];
+      if (!top || indent > top.indent) { out.push(`<${tag}>`); stack.push({ tag, indent }); }
+      else { closeTo(indent); out.push('</li>'); }
+      const task = /^\[( |x|X)\]\s+(.*)$/.exec(li[3]);
+      out.push(`<li>${task ? `<input type="checkbox" disabled ${task[1] !== ' ' ? 'checked' : ''}> ${inline(task[2])}` : inline(li[3])}`);
       continue;
     }
-    if (code) { out.push(escapeHtml(line)); continue; }
+    closeAll();
+    if (!line.trim()) continue;
     const h = /^(#{1,6})\s+(.*)$/.exec(line);
-    const ul = /^\s*[-*]\s+(.*)$/.exec(line);
-    const ol = /^\s*\d+[.)]\s+(.*)$/.exec(line);
-    if (h) { closeList(); out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); }
-    else if (ul || ol) {
-      const want = ul ? 'ul' : 'ol';
-      if (list !== want) { closeList(); out.push(`<${want}>`); list = want; }
-      out.push(`<li>${inline((ul ?? ol)![1])}</li>`);
-    } else if (!line.trim()) closeList();
-    else { closeList(); out.push(`<p>${inline(line)}</p>`); }
+    if (h) { const t = h[2].replace(/\s+#+\s*$/, ''); out.push(`<h${h[1].length} id="${slug(t)}">${inline(t)}</h${h[1].length}>`); continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push('<hr>'); continue; }
+    if (line.trimStart().startsWith('>')) {
+      const q: string[] = [];
+      while (i < lines.length && lines[i].trimStart().startsWith('>')) q.push(lines[i++].replace(/^\s*>\s?/, ''));
+      i--;
+      out.push(`<blockquote>${inline(q.join(' '))}</blockquote>`);
+      continue;
+    }
+    if (line.includes('|') && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] ?? '')) {
+      const cells = (l: string) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => inline(c.trim()));
+      const head = cells(line);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) rows.push(cells(lines[i++]));
+      i--;
+      out.push(`<table><thead><tr>${head.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+      continue;
+    }
+    out.push(`<p>${inline(line)}</p>`);
   }
-  closeList();
+  closeAll();
   if (code) out.push('</pre>');
   return out.join('\n');
 }
 
-const DOC_CSS =
-  'body{font-family:Georgia,"Times New Roman",serif;line-height:1.6;max-width:760px;margin:40px auto;padding:0 24px;color:#111}' +
-  'h1,h2,h3{font-family:Arial,sans-serif;line-height:1.25}pre{background:#f4f4f4;padding:12px;overflow:auto}code{background:#f4f4f4;padding:1px 4px}' +
-  'table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:6px 10px}';
+const DOC_CSS = `
+@page{size:A4;margin:22mm 20mm}
+*{box-sizing:border-box}
+body{font-family:Georgia,'Times New Roman',serif;font-size:11.5pt;line-height:1.7;color:#262626;max-width:780px;margin:40px auto;padding:0 28px}
+h1{font-size:26pt;line-height:1.15;margin:0 0 .6em;padding-bottom:.35em;border-bottom:4px solid #22c55e;color:#111}
+h2{font-size:16pt;margin:1.6em 0 .5em;padding-bottom:.25em;border-bottom:1px solid #e5e5e5;color:#111;page-break-after:avoid}
+h3{font-family:Arial,Helvetica,sans-serif;font-size:12.5pt;margin:1.3em 0 .4em;color:#166534;page-break-after:avoid}
+h4,h5,h6{font-family:Arial,Helvetica,sans-serif;margin:1.1em 0 .3em}
+p{margin:.7em 0}
+a{color:#15803d}
+ul,ol{padding-left:1.5em}li{margin:.25em 0}li::marker{color:#15803d}
+blockquote{margin:1em 0;padding:.6em 1em;border-left:4px solid #22c55e;background:#f0fdf4;border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:1em 0;font-size:10.5pt;page-break-inside:avoid}
+th{background:#ecfdf5;color:#065f46;text-align:left}
+td,th{border:1px solid #d4d4d4;padding:7px 11px;vertical-align:top}
+tbody tr:nth-child(even){background:#fafafa}
+pre{background:#f6f8f7;border:1px solid #e5e5e5;border-radius:8px;padding:12px;overflow:auto;font-size:9.5pt;line-height:1.5}
+code{font-family:'Courier New',monospace;background:#f3f4f3;padding:1px 5px;border-radius:4px;font-size:.9em}
+pre code{background:none;padding:0}
+hr{border:0;border-top:1px solid #e5e5e5;margin:1.6em 0}
+@media print{body{margin:0;padding:0;max-width:none}a{color:inherit;text-decoration:none}}
+`;
 
 export const documentHtml = (a: Artifact) =>
   `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(a.title)}</title><style>${DOC_CSS}</style></head><body>${markdownToHtml(a.content)}</body></html>`;

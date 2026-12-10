@@ -316,3 +316,24 @@ button:active:not(:disabled) { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ── Glowing ring around the composer ── */
+@property --ring-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.glow-ring { position: relative; box-shadow: 0 0 26px rgb(var(--c-accent) / 0.16); transition: box-shadow 0.3s; }
+.glow-ring::before {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: conic-gradient(from var(--ring-angle), transparent 0 55%, rgb(var(--c-accent) / 0.25) 70%, rgb(var(--c-accent)) 88%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: ringSpin 5s linear infinite;
+}
+.glow-ring:focus-within { box-shadow: 0 0 34px rgb(var(--c-accent) / 0.3); }
+.glow-ring.glow-busy::before { animation-duration: 1.6s; }
+@keyframes ringSpin { to { --ring-angle: 360deg; } }
+
+/* ── Green at work card ── */
+.green-orbit { animation: ringSpin 2.4s linear infinite; background: conic-gradient(from var(--ring-angle), transparent 0 40%, rgb(var(--c-accent)) 100%); border-radius: 9999px; }
+.green-bob { animation: greenBob 1.6s ease-in-out infinite; }
+@keyframes greenBob { 0%, 100% { transform: translateY(1px) rotate(-6deg); } 50% { transform: translateY(-2px) rotate(6deg); } }
+.work-bar { background: linear-gradient(90deg, transparent, rgb(var(--c-accent) / 0.55), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: workBar 1.4s ease-in-out infinite; }
+@keyframes workBar { from { background-position: -60% 0; } to { background-position: 160% 0; } }

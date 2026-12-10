@@ -43,3 +43,5 @@ export interface ThreadSummary {
   title: string;
   updatedAt: number;
 }
+
+export type ChatMode = '' | 'companion' | 'humanize';

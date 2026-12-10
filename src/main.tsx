@@ -30,7 +30,7 @@ import { ThemeProvider } from './theme/ThemeProvider';
 import { AppShell } from './shell/AppShell';
 import { AgentScreen } from './screens/AgentScreen';
 import { ProjectScreen } from './screens/ProjectScreen';
-import { HumanizeScreen } from './screens/HumanizeScreen';
+import { ArtifactsScreen } from './screens/ArtifactsScreen';
 import { ExploreScreen } from './screens/ExploreScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { PrivacyScreen } from './screens/PrivacyScreen';
@@ -57,7 +57,8 @@ createRoot(document.getElementById('root')!).render(
                 <Route index element={<Navigate to="/agent" replace />} />
                 <Route path="agent/project" element={<ProjectScreen />} />
                 <Route path="agent/:threadId?" element={<AgentScreen />} />
-                <Route path="humanize" element={<HumanizeScreen />} />
+                <Route path="humanize" element={<Navigate to="/agent" replace state={{ mode: 'humanize' }} />} />
+                <Route path="artifacts" element={<ArtifactsScreen />} />
                 <Route path="explore" element={<ExploreScreen />} />
                 <Route path="research" element={<Navigate to="/explore" replace />} />
                 <Route path="settings" element={<SettingsScreen />} />

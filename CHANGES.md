@@ -96,3 +96,15 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 - Navigation: inside a chat the bottom tabs fold into a draggable circular pill on the right edge; tap it for the page list. Desktop keeps the side rail.
 - `v1-agent-run`: artifact instructions in the prompt, 16k output tokens, longer history and attachment limits. Redeploy it.
 - Python is not run in the browser (HTML and JavaScript only).
+
+- NVIDIA models are a list in code (`NVIDIA_MODELS` array in `v1-agent-run/index.ts`); a model returning 404/410 is skipped.
+
+## Documents, modes, pill everywhere, Artifacts tab
+
+- Documents render on a designed "paper" page (serif, accent rules, tables, callouts, nested lists, working table-of-contents links); PDF/Word/HTML exports use the same styling.
+- Emojis are stripped from code, web and SVG artifacts and banned in the prompt; icons must come from real icon packs.
+- Uploaded file contents (zip, docx, pdf, text) are now saved with the message and fed back on later turns. Artifacts page (`/artifacts`) lists everything written, with "Download all (.zip)".
+- Companion (emotional) and Humanize are agent modes (server prompt sections), started from Explore. The old Humanize screen is removed; `/humanize` redirects to the agent in Humanize mode.
+- Bottom tabs removed; the draggable pill appears on every page (Agent, Explore, Chats, Artifacts, Connect, Memory).
+- Glowing animated ring on the composer; animated Green card while an artifact is being written.
+- Redeploy `v1-agent-run`.

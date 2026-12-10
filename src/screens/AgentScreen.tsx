@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Compass, FileText, Leaf, PenLine, SquarePen } from 'lucide-react';
+import { Compass, FileText, Heart, Leaf, PenLine, SquarePen } from 'lucide-react';
 import { Card, ScreenHeader } from '../shell/ui';
 import { AccountMenu } from '../shell/AccountMenu';
 import { SAMPLE_TASKS } from '../agent/sampleRun';
@@ -14,7 +14,7 @@ import { parseThread, type Artifact } from '../chat/artifacts';
 import { hasChatted, markChatted } from '../chat/chatFlag';
 import { listThreads } from '../chat/threadStore';
 import { useAgentChat } from '../chat/useAgentChat';
-import type { Attachment } from '../chat/types';
+import type { Attachment, ChatMode } from '../chat/types';
 
 const SHORTCUTS = [
   { to: '/agent/project', label: 'Project', hint: 'Chapters 1–5', Icon: PenLine },
@@ -26,7 +26,9 @@ export function AgentScreen() {
   const { threadId } = useParams<{ threadId?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const prefill = (location.state as { prefill?: string } | null)?.prefill ?? '';
+  const navState = location.state as { prefill?: string; mode?: ChatMode } | null;
+  const prefill = navState?.prefill ?? '';
+  const stateMode: ChatMode = navState?.mode === 'companion' || navState?.mode === 'humanize' ? navState.mode : '';
   const { isAuthenticated, user } = useAuth();
   const { showAuthModal } = useAuthModal();
   const { statuses } = useProject();
@@ -50,8 +52,13 @@ export function AgentScreen() {
   }, [user]);
 
   const onThreadCreated = useCallback((id: string) => navigate(`/agent/${id}`, { replace: true }), [navigate]);
-  const chat = useAgentChat(threadId, onThreadCreated);
-  const { messages, loading, loadError, busy } = chat;
+  const chat = useAgentChat(threadId, onThreadCreated, stateMode);
+  const { messages, loading, loadError, busy, mode } = chat;
+  const setChatMode = chat.setMode;
+  useEffect(() => {
+    if (!threadId) setChatMode(stateMode);
+  }, [stateMode, threadId, setChatMode]);
+  const modeLabel = mode === 'companion' ? 'Companion' : mode === 'humanize' ? 'Humanize' : '';
 
   const parsed = useMemo(() => parseThread(messages), [messages]);
   const artifacts = useMemo(() => {
@@ -107,7 +114,7 @@ export function AgentScreen() {
     return (
       <div className="flex h-full">
         <div className={`flex h-full min-w-0 flex-1 flex-col ${openArtifact ? 'lg:max-w-[46%]' : ''}`}>
-          <ScreenHeader title={chat.title || 'Chat'} subtitle={busy ? 'Working…' : undefined} action={newChat} />
+          <ScreenHeader title={chat.title || 'Chat'} subtitle={busy ? 'Working…' : modeLabel ? `${modeLabel} mode` : undefined} action={newChat} />
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-xl space-y-4 px-4 pb-4">
               {loading && <p className="text-sm text-muted">Loading…</p>}
@@ -135,6 +142,26 @@ export function AgentScreen() {
             <ArtifactPanel artifact={openArtifact} onClose={() => setOpenKey(null)} />
           </aside>
         )}
+      </div>
+    );
+  }
+
+  if (mode) {
+    const companion = mode === 'companion';
+    return (
+      <div className="flex h-full flex-col">
+        <ScreenHeader title={companion ? 'Companion' : 'Humanize'} subtitle={companion ? 'A safe place to talk' : 'Make text sound like you wrote it'} action={newChat} />
+        <div className="grid min-h-0 flex-1 place-items-center px-6">
+          <div className="flex max-w-sm flex-col items-center gap-4 text-center animate-fadeIn">
+            <span className="relative grid h-16 w-16 place-items-center rounded-3xl bg-accent/15 text-accent-ink">
+              <span className="absolute inset-0 rounded-3xl bg-accent/20 animate-ping-slow" />
+              {companion ? <Heart className="relative h-8 w-8" /> : <PenLine className="relative h-8 w-8" />}
+            </span>
+            <p className="text-2xl font-semibold tracking-tight">{companion ? "I'm here. What's on your heart?" : 'Paste the text to humanize'}</p>
+            <p className="text-[15px] text-muted">{companion ? 'Take your time. Nothing you say here is too small or too heavy.' : 'I keep your meaning and facts, and rewrite it so it reads naturally human.'}</p>
+          </div>
+        </div>
+        <Composer initial={prefill} busy={busy} onSend={send} onStop={chat.stop} />
       </div>
     );
   }

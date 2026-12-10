@@ -18,6 +18,7 @@ export interface AgentRequest {
   tools?: string[];
   model?: 'smart' | 'fast';
   memory?: boolean;
+  mode?: 'companion' | 'humanize';
   context?: { project?: string };
 }
 

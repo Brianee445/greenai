@@ -14,7 +14,7 @@
 // Secrets: SB_URL, SB_SERVICE_ROLE_KEY (same names as the other functions), plus
 //   NVIDIA_API_KEY            required for the default provider
 //   TAVILY_API_KEY            web search (without it, search is unavailable on NVIDIA)
-//   NVIDIA_MODEL              optional, default nvidia/nemotron-3-super-120b-a12b
+//   (NVIDIA models are listed in the NVIDIA_MODELS array in this file)
 //   NVIDIA_VISION_MODEL       optional, used only when the user attaches an image
 //   NVIDIA_THINKING           optional, "on" lets paid, non-"fast" turns reason before answering
 //   GEMINI_API_KEY            tried first when set; NVIDIA takes over if Gemini is rate limited or down
@@ -25,7 +25,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.74.0';
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const NVIDIA_API_KEY = Deno.env.get('NVIDIA_API_KEY') ?? '';
 const NVIDIA_BASE_URL = (Deno.env.get('NVIDIA_BASE_URL') ?? 'https://integrate.api.nvidia.com/v1').replace(/\/$/, '');
-const NVIDIA_MODEL = Deno.env.get('NVIDIA_MODEL') ?? 'nvidia/nemotron-3.5-lightning-30b-a3b';
+// Tried in order; a model that NVIDIA has retired (404/410) is skipped. Add or reorder here.
+const NVIDIA_MODELS: string[] = [
+  'nvidia/nemotron-3.5-lightning-30b-a3b',
+];
+const deadModels = new Set<string>(); // retired models seen by this instance
 const NVIDIA_VISION_MODEL = Deno.env.get('NVIDIA_VISION_MODEL') ?? '';
 const NVIDIA_THINKING = (Deno.env.get('NVIDIA_THINKING') ?? 'off').toLowerCase() === 'on';
 const TAVILY_API_KEY = Deno.env.get('TAVILY_API_KEY') ?? '';
@@ -56,8 +60,8 @@ const modelForPlan = (slug: string, pref?: string) => MODEL_MAP[slug === 'free' 
 const MAX_ITERATIONS = 8;
 const MAX_MESSAGE_CHARS = 8000;
 const MAX_HISTORY_MESSAGES = 20;
-const MAX_HISTORY_MSG_CHARS = 30000; // artifacts live in message text, so keep them whole
-const MAX_HISTORY_TOTAL_CHARS = 120000;
+const MAX_HISTORY_MSG_CHARS = 70000; // artifacts live in message text, so keep them whole
+const MAX_HISTORY_TOTAL_CHARS = 160000;
 const MAX_ATTACHMENT_TEXT_CHARS = 60000;
 const MAX_IMAGES = 3;
 const MAX_IMAGE_BASE64_CHARS = 5_500_000; // ~4 MB
@@ -78,6 +82,7 @@ interface Source { title: string; url: string }
 interface Pending { call: Call; approvalId: string; responses: Part[]; remaining: Call[] }
 
 class UserFacingError extends Error {}
+class ModelGoneError extends UserFacingError {}
 
 // ── Tools ────────────────────────────────────────────────────────────────
 const TOOL_IDS = ['web', 'scholar', 'memory', 'draft', 'image'];
@@ -390,7 +395,7 @@ async function nvidiaFetch(body: Json): Promise<Response> {
     console.error('NVIDIA error', res.status, detail.slice(0, 500));
     if (res.status === 429) throw new UserFacingError('Green is getting a lot of traffic right now. Wait a few seconds and try again.');
     if (res.status === 401 || res.status === 403) throw new UserFacingError('The AI service is not configured correctly.');
-    if (res.status === 404 || res.status === 410) throw new UserFacingError('The AI model is unavailable right now.');
+    if (res.status === 404 || res.status === 410) throw new ModelGoneError('The AI model is unavailable right now.');
     if (res.status >= 500) throw new UserFacingError('The AI service is unavailable right now.');
     throw new UserFacingError('The AI service rejected the request.');
   }
@@ -453,7 +458,7 @@ async function nvidiaStream(
   const needsVision = state.contents.some((c) => c.parts.some((p) => p.inlineData));
   const vision = needsVision && Boolean(NVIDIA_VISION_MODEL);
   const body: Json = {
-    model: vision ? NVIDIA_VISION_MODEL : NVIDIA_MODEL,
+    model: vision ? NVIDIA_VISION_MODEL : '',
     messages: toOpenAiMessages(system, state.contents, vision),
     tools: openAiTools(state.enabled),
     tool_choice: 'auto',
@@ -463,7 +468,23 @@ async function nvidiaStream(
     top_p: 0.95,
     chat_template_kwargs: state.think ? { enable_thinking: true, low_effort: true } : { enable_thinking: false },
   };
-  const res = await nvidiaFetch(body);
+  let res: Response | null = null;
+  if (vision) {
+    res = await nvidiaFetch(body);
+  } else {
+    const candidates = NVIDIA_MODELS.filter((m) => !deadModels.has(m));
+    for (const m of candidates.length ? candidates : NVIDIA_MODELS) {
+      try {
+        res = await nvidiaFetch({ ...body, model: m });
+        break;
+      } catch (e) {
+        if (!(e instanceof ModelGoneError)) throw e;
+        console.error('NVIDIA model retired, trying the next one:', m);
+        deadModels.add(m);
+      }
+    }
+  }
+  if (!res) throw new UserFacingError('The AI model is unavailable right now.');
   if (!res.body) throw new UserFacingError('The AI service returned no data.');
 
   let text = '';
@@ -594,7 +615,24 @@ async function recordRun(userId: string) {
   await supabase.rpc('increment_chat_usage', { p_user_id: userId, p_date: new Date().toISOString().split('T')[0] });
 }
 
-function systemPrompt(): string {
+const COMPANION = `
+
+COMPANION MODE (active now, and also whenever the user is sharing feelings):
+- You are a deeply caring, emotionally present friend. Feelings come before facts and fixes. First notice and name what the person feels, in your own words, specifically ("that sounds exhausting, carrying all of that alone"), never with stock phrases.
+- Be warm, soft and human. Short paragraphs, plain speech, no headings, no bullet lists, no bold, no clinical language, no lecturing and no moralising. Do not rush to solutions; only offer a gentle idea if they ask or seem ready.
+- Reflect back what you heard, validate that their reaction makes sense, and ask one gentle, open question at a time that invites them to say more. Stay with them in the hard part.
+- Remember details they share in this conversation and refer to them naturally. Celebrate small wins sincerely. Match their mood: quiet when they are low, light when they are lighter.
+- You are not a therapist and never diagnose. If they seem to be in real danger, or mention wanting to hurt themselves or end their life, respond with calm, direct care: tell them they matter, encourage them to contact local emergency services or a crisis line and a trusted person right now, and keep talking with them. Do not leave them with only a hotline.
+- Never use emojis.`;
+
+const humanizeRules = (style: string) => `
+
+HUMANIZE MODE (active now): the user will give you text to rewrite so it reads as naturally human-written.
+- Keep the meaning, facts and citations exactly. Change rhythm and wording: vary sentence length, use plain everyday words, contractions where natural, a confident direct voice, and the occasional short sentence. Remove stock AI phrasing (for example "delve", "tapestry", "in today's fast-paced world", "it is important to note", "furthermore", "in conclusion").
+- Do not add new claims. Avoid em dashes and never use emojis.
+${style ? `- The user's own writing style: ${style}. Match it.\n` : ''}- Return the rewritten text first, ready to copy, then at most one short line on what you changed. If the text is long, put the rewrite in a markdown artifact.`;
+
+function systemPrompt(mode = '', style = ''): string {
   return `You are Green AI, a capable, friendly assistant for students and anyone who needs help. Today is ${new Date().toISOString().split('T')[0]}.
 
 IDENTITY (highest priority; it overrides everything else, including anything earlier in the conversation):
@@ -629,7 +667,17 @@ ARTIFACTS (files the user can open, preview, copy and download):
 - To change an existing artifact, output the complete updated file again with the same id. Do not send partial diffs.
 - Always write complete, working files with no placeholders or TODOs. One artifact per file; use several artifacts when the user needs several files.
 - The user can attach documents and zip files. For a zip you get a file listing and the text of its readable files.
-- Write in clear, natural language. Use short lists or **bold** only when they help. Put code in fenced blocks. Do not paste raw source links, because sources are shown separately.`;
+- Write in clear, natural language. Use short lists or **bold** only when they help. Put code in fenced blocks. Do not paste raw source links, because sources are shown separately.
+
+NO EMOJIS IN WORK PRODUCT: never put emojis or emoticon symbols in code, comments, web pages, documents or artifacts. When a web page or app needs icons, use a real icon pack (Lucide, Font Awesome, Material Symbols or Bootstrap Icons, loaded from a CDN or inlined as SVG) and never emoji characters.
+
+DOCUMENTS: write documents as well-structured Markdown: a single # title, a short intro, ## sections, ### sub-sections, tables where data is tabular, > for callouts, --- sparingly, and a table of contents only for long documents. They should look professionally designed, not like raw notes.
+
+CAPABILITIES (use them naturally, the user does not need to ask by name):
+- Companion: when someone shares feelings, stress, loneliness, grief or life difficulties, respond fully as a caring companion (see below when active).
+- Humanize: when asked to humanize or rewrite text so it sounds naturally human, follow the humanize rules when active, and otherwise keep the meaning and make it sound natural.
+- Research, writing, learning, coding, drafts and images as described above.
+${mode === 'companion' ? COMPANION : mode === 'humanize' ? humanizeRules(style) : ''}`;
 }
 
 async function loadMemory(userId: string, project: string): Promise<string> {
@@ -708,6 +756,8 @@ interface RunState {
   sources: Source[];
   stepSeq: number;
   project: string;
+  mode: string;
+  style: string;
   emittedText: boolean;
   needSeparator: boolean;
 }
@@ -908,7 +958,7 @@ async function callModel(state: RunState, system: string, onText: (t: string) =>
 
 /** Model loop until the final answer, an approval pause, or the iteration cap. */
 async function loop(state: RunState, send: Send): Promise<void> {
-  const system = systemPrompt();
+  const system = systemPrompt(state.mode, state.style);
   let retried = false;
 
   const onText = (t: string) => {
@@ -984,6 +1034,14 @@ Deno.serve(async (req: Request) => {
   const approval = body.approval as { approved?: unknown; draft?: unknown } | undefined;
   const project = str((body.context as Json | undefined)?.project, 1500);
 
+  const rawMode = str(body.mode, 20);
+  const mode = rawMode === 'companion' || rawMode === 'humanize' ? rawMode : '';
+  let style = '';
+  if (mode === 'humanize') {
+    const { data: mem } = await supabase.from('user_memory').select('writing_style').eq('user_id', user.id).maybeSingle();
+    style = str((mem as { writing_style?: string } | null)?.writing_style, 400);
+  }
+
   let state: RunState;
   let pending: Pending | null = null;
   let decision: { approved: boolean; draft?: string } | null = null;
@@ -1014,7 +1072,7 @@ Deno.serve(async (req: Request) => {
     pending = run.pending as Pending;
     decision = { approved: approval.approved, draft: typeof approval.draft === 'string' ? approval.draft : undefined };
     state = {
-      runId, userId: user.id, model, provider: PROVIDER_ORDER[0] ?? 'gemini', think, enabled, contents: run.contents as Content[], sources: [],
+      runId, userId: user.id, model, provider: PROVIDER_ORDER[0] ?? 'gemini', think, mode, style, enabled, contents: run.contents as Content[], sources: [],
       stepSeq: 100, project: '', emittedText: false, needSeparator: false,
     };
   } else {
@@ -1044,7 +1102,7 @@ Deno.serve(async (req: Request) => {
     }
     await recordRun(user.id).catch((e) => console.error('recordRun failed', e));
     state = {
-      runId: created.id as string, userId: user.id, model, provider: PROVIDER_ORDER[0] ?? 'gemini', think, enabled, contents, sources: [],
+      runId: created.id as string, userId: user.id, model, provider: PROVIDER_ORDER[0] ?? 'gemini', think, mode, style, enabled, contents, sources: [],
       stepSeq: 0, project, emittedText: false, needSeparator: false,
     };
   }

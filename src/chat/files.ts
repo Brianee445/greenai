@@ -55,6 +55,16 @@ async function docxToText(buf: ArrayBuffer): Promise<string> {
     .trim();
 }
 
+/** Text the model should see for an attachment (also used to rebuild context for later turns). */
+export function attachmentText(a: Attachment): string {
+  if (a.source === 'zip' && a.entries) {
+    const listing = a.entries.map((e) => `- ${e.path} (${e.size} bytes)`).join('\n');
+    const bodies = a.entries.filter((e) => e.text).map((e) => `=== ${e.path} ===\n${e.text}`).join('\n\n');
+    return `ZIP archive "${a.name}" with ${a.entries.length} files:\n${listing}\n\n${bodies}`.slice(0, MAX_TEXT_CHARS);
+  }
+  return a.text ?? '';
+}
+
 async function readZip(file: File): Promise<Attachment> {
   const buf = await file.arrayBuffer();
   const all = (await listZip(buf)).filter((e) => !e.path.endsWith('/') && !SKIP_DIRS.test(e.path));

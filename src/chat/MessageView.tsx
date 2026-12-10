@@ -71,7 +71,7 @@ export function MessageView({
         {message.attachmentNames && message.attachmentNames.length > 0 && (
           <div className="flex flex-wrap justify-end gap-2">
             {message.attachmentNames.map((n, i) => (
-              <AttachmentChip key={i} name={n} file={message.attachments?.[i]} />
+              <AttachmentChip key={i} name={n} file={message.attachments?.find((a) => a.name === n)} />
             ))}
           </div>
         )}
