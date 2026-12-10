@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Compass, FileText, Leaf, PenLine, SquarePen } from 'lucide-react';
 import { Card, ScreenHeader } from '../shell/ui';
@@ -9,6 +9,8 @@ import { useAuthModal } from '../auth/providers/AuthModalProvider';
 import { CHAPTERS, STATUS_LABEL, useProject } from '../project/useProject';
 import { Composer } from '../chat/Composer';
 import { MessageView } from '../chat/MessageView';
+import { ArtifactPanel } from '../chat/ArtifactPanel';
+import { parseThread, type Artifact } from '../chat/artifacts';
 import { hasChatted, markChatted } from '../chat/chatFlag';
 import { listThreads } from '../chat/threadStore';
 import { useAgentChat } from '../chat/useAgentChat';
@@ -31,6 +33,8 @@ export function AgentScreen() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const [remoteSeen, setRemoteSeen] = useState(false);
   const seen = hasChatted() || remoteSeen;
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const autoOpened = useRef(new Set<string>());
 
   // Someone who chatted on another device should not see the intro cards either.
   useEffect(() => {
@@ -48,6 +52,25 @@ export function AgentScreen() {
   const onThreadCreated = useCallback((id: string) => navigate(`/agent/${id}`, { replace: true }), [navigate]);
   const chat = useAgentChat(threadId, onThreadCreated);
   const { messages, loading, loadError, busy } = chat;
+
+  const parsed = useMemo(() => parseThread(messages), [messages]);
+  const artifacts = useMemo(() => {
+    const all: Artifact[] = [];
+    parsed.forEach((segs) => segs.forEach((sg) => sg.kind === 'artifact' && all.push(sg.artifact)));
+    return all;
+  }, [parsed]);
+  const openArtifact = artifacts.find((a) => a.key === openKey) ?? null;
+
+  // On wide screens, open the panel as soon as an artifact starts writing so the code appears live.
+  useEffect(() => {
+    const live = artifacts.find((a) => !a.complete);
+    if (live && !autoOpened.current.has(live.key) && window.matchMedia('(min-width: 1024px)').matches) {
+      autoOpened.current.add(live.key);
+      setOpenKey(live.key);
+    }
+  }, [artifacts]);
+  // A different chat starts with the panel closed.
+  useEffect(() => setOpenKey(null), [threadId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -82,26 +105,36 @@ export function AgentScreen() {
   if (inThread) {
     const lastId = messages[messages.length - 1]?.id;
     return (
-      <div className="flex h-full flex-col">
-        <ScreenHeader title={chat.title || 'Chat'} subtitle={busy ? 'Working…' : undefined} action={newChat} />
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-xl space-y-4 px-4 pb-4">
-            {loading && <p className="text-sm text-muted">Loading…</p>}
-            {loadError && <p className="rounded-2xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger">{loadError}</p>}
-            {messages.map((m) => (
-              <MessageView
-                key={m.id}
-                message={m}
-                isLast={m.id === lastId}
-                onApprove={(d) => void chat.decide(true, d)}
-                onDecline={() => void chat.decide(false)}
-                onRetry={() => void chat.retry()}
-              />
-            ))}
-            <div ref={bottomRef} />
+      <div className="flex h-full">
+        <div className={`flex h-full min-w-0 flex-1 flex-col ${openArtifact ? 'lg:max-w-[46%]' : ''}`}>
+          <ScreenHeader title={chat.title || 'Chat'} subtitle={busy ? 'Working…' : undefined} action={newChat} />
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-xl space-y-4 px-4 pb-4">
+              {loading && <p className="text-sm text-muted">Loading…</p>}
+              {loadError && <p className="rounded-2xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger">{loadError}</p>}
+              {messages.map((m) => (
+                <MessageView
+                  key={m.id}
+                  message={m}
+                  segments={parsed.get(m.id) ?? []}
+                  openKey={openKey}
+                  onOpenArtifact={(a) => setOpenKey(a.key)}
+                  isLast={m.id === lastId}
+                  onApprove={(d) => void chat.decide(true, d)}
+                  onDecline={() => void chat.decide(false)}
+                  onRetry={() => void chat.retry()}
+                />
+              ))}
+              <div ref={bottomRef} />
+            </div>
           </div>
+          <Composer busy={busy} onSend={send} onStop={chat.stop} />
         </div>
-        <Composer busy={busy} onSend={send} onStop={chat.stop} />
+        {openArtifact && (
+          <aside className="fixed inset-0 z-[60] bg-bg lg:static lg:z-auto lg:w-[54%] lg:shrink-0 lg:border-l lg:border-line">
+            <ArtifactPanel artifact={openArtifact} onClose={() => setOpenKey(null)} />
+          </aside>
+        )}
       </div>
     );
   }

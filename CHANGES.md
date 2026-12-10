@@ -88,3 +88,11 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 - Search: Google's built-in grounding on Gemini, Tavily on NVIDIA (and if Gemini search fails).
 - Secrets: `GEMINI_API_KEY`, `NVIDIA_API_KEY`, `TAVILY_API_KEY`. Optional: `NVIDIA_MODEL`, `NVIDIA_VISION_MODEL` (images on NVIDIA; without it images are ignored there), `NVIDIA_THINKING=on`, `LLM_PROVIDER=nvidia` (NVIDIA first).
 - Identity rules (from the old `geminiApi.ts`: creator Sofiri Clarkson Isaiah-Green, Greenxchange Tech Lab, RSU/VC info) are now in the agent's system prompt, and the model must never name Google, Gemini, NVIDIA or any provider as its maker.
+
+## Artifacts, uploads, copilot pill
+
+- Artifacts: the model writes `<artifact ...>` blocks (code, html, markdown, svg). The chat shows a card; the panel has an editor-style code view (line numbers, live typing), Preview/Run (HTML, SVG and JavaScript in a sandboxed frame; Markdown rendered), Copy and Download (documents: PDF via print dialog, Word .doc, .md, .html). Stored inside the message text, so they survive reloads; re-sending the same id creates v2, v3.
+- Uploads: PDF, DOCX, ZIP (file tree plus readable text files), images, and many text/code formats. Click a file chip for a preview (this session only; after a reload only the names are kept).
+- Navigation: inside a chat the bottom tabs fold into a draggable circular pill on the right edge; tap it for the page list. Desktop keeps the side rail.
+- `v1-agent-run`: artifact instructions in the prompt, 16k output tokens, longer history and attachment limits. Redeploy it.
+- Python is not run in the browser (HTML and JavaScript only).

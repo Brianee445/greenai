@@ -226,6 +226,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
       const userMsg: ChatMessage = {
         id: newId(), role: 'user', text, createdAt: now,
         attachmentNames: files.length ? files.map((f) => f.name) : undefined,
+        attachments: files.length ? files : undefined,
       };
       const agentMsg: ChatMessage = {
         id: newId(), role: 'agent', text: '', createdAt: now + 1, status: 'running',

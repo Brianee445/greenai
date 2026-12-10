@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, FileText, Globe, Image as ImageIcon, Mic, MoreVertical, Palette, Plug, Plus, Square, X, Zap } from 'lucide-react';
+import { ArrowUp, Globe, Image as ImageIcon, Mic, MoreVertical, Palette, Plug, Plus, Square, Zap } from 'lucide-react';
 import { readEnabledTools, writeEnabledTools } from '../connectors/catalog';
 import { updateSettings, useSettings } from '../settings/settings';
 import { useVoiceInput } from './useVoiceInput';
+import { AttachmentChip } from './AttachmentPreview';
 import { ACCEPT, readAttachment } from './files';
 import type { Attachment } from './types';
 
@@ -170,13 +171,7 @@ export function Composer({
         {files.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-2">
             {files.map((f, i) => (
-              <span key={i} className="flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1 pl-3 pr-1.5 text-xs">
-                {f.preview ? <img src={f.preview} alt="" className="h-5 w-5 rounded object-cover" /> : <FileText className="h-3.5 w-3.5 shrink-0 text-muted" />}
-                <span className="truncate">{f.name}</span>
-                <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((p) => p.filter((_, j) => j !== i))} className="grid h-5 w-5 place-items-center rounded-full text-muted hover:text-fg">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </span>
+              <AttachmentChip key={i} name={f.name} file={f} onRemove={() => setFiles((p) => p.filter((_, j) => j !== i))} />
             ))}
           </div>
         )}

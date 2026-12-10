@@ -25,7 +25,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.74.0';
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const NVIDIA_API_KEY = Deno.env.get('NVIDIA_API_KEY') ?? '';
 const NVIDIA_BASE_URL = (Deno.env.get('NVIDIA_BASE_URL') ?? 'https://integrate.api.nvidia.com/v1').replace(/\/$/, '');
-const NVIDIA_MODEL = Deno.env.get('NVIDIA_MODEL') ?? 'nvidia/nemotron-3.5-lightning-30b-a3b';
+const NVIDIA_MODEL = Deno.env.get('NVIDIA_MODEL') ?? 'nvidia/nemotron-3-super-120b-a12b';
 const NVIDIA_VISION_MODEL = Deno.env.get('NVIDIA_VISION_MODEL') ?? '';
 const NVIDIA_THINKING = (Deno.env.get('NVIDIA_THINKING') ?? 'off').toLowerCase() === 'on';
 const TAVILY_API_KEY = Deno.env.get('TAVILY_API_KEY') ?? '';
@@ -56,9 +56,9 @@ const modelForPlan = (slug: string, pref?: string) => MODEL_MAP[slug === 'free' 
 const MAX_ITERATIONS = 8;
 const MAX_MESSAGE_CHARS = 8000;
 const MAX_HISTORY_MESSAGES = 20;
-const MAX_HISTORY_MSG_CHARS = 6000;
-const MAX_HISTORY_TOTAL_CHARS = 40000;
-const MAX_ATTACHMENT_TEXT_CHARS = 30000;
+const MAX_HISTORY_MSG_CHARS = 30000; // artifacts live in message text, so keep them whole
+const MAX_HISTORY_TOTAL_CHARS = 120000;
+const MAX_ATTACHMENT_TEXT_CHARS = 60000;
 const MAX_IMAGES = 3;
 const MAX_IMAGE_BASE64_CHARS = 5_500_000; // ~4 MB
 
@@ -458,7 +458,7 @@ async function nvidiaStream(
     tools: openAiTools(state.enabled),
     tool_choice: 'auto',
     stream: true,
-    max_tokens: 8192,
+    max_tokens: 16384,
     temperature: state.think ? 1.0 : 0.7,
     top_p: 0.95,
     chat_template_kwargs: state.think ? { enable_thinking: true, low_effort: true } : { enable_thinking: false },
@@ -618,6 +618,17 @@ Rules:
 - draft_message prepares an email or Telegram message. The user approves it first, and it is only saved as a draft. It is never sent.
 - generate_image creates an image from a description.
 - Not connected yet: Gmail, Google Docs and Drive, Calendar, Zotero, Notion and sending on Telegram. If a request needs them, say so plainly and do whatever part you can. Never claim to have read an inbox, edited a document, sent a message or set a reminder.
+ARTIFACTS (files the user can open, preview, copy and download):
+- Whenever the user asks for code, a web page, an app, a script, a document, report, essay, letter, resume, CV, README, table, SVG or other file-like deliverable, put the finished work inside an artifact instead of pasting it in the chat. Short snippets (a few lines) and explanations stay in the chat.
+- Format, written exactly like this, with the content between the tags and no code fences inside:
+<artifact id="short-kebab-id" type="TYPE" title="Readable title" language="LANG" filename="name.ext">
+...full content...
+</artifact>
+- TYPE is one of: code (any programming language, set language and filename), html (one self-contained page with CSS and JS inline, so it can run), markdown (documents: reports, essays, letters, notes), svg (graphics).
+- Before the artifact, write one or two short sentences saying what you are about to build and how. After it, write a brief summary of what it does and how to use it. Never repeat the artifact's content in the chat.
+- To change an existing artifact, output the complete updated file again with the same id. Do not send partial diffs.
+- Always write complete, working files with no placeholders or TODOs. One artifact per file; use several artifacts when the user needs several files.
+- The user can attach documents and zip files. For a zip you get a file listing and the text of its readable files.
 - Write in clear, natural language. Use short lists or **bold** only when they help. Put code in fenced blocks. Do not paste raw source links, because sources are shown separately.`;
 }
 
@@ -861,7 +872,7 @@ async function callModel(state: RunState, system: string, onText: (t: string) =>
         contents: state.contents,
         tools: toolDeclarations(state.enabled),
         toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
-        generationConfig: { temperature: 0.7, maxOutputTokens: 8192 },
+        generationConfig: { temperature: 0.7, maxOutputTokens: 16384 },
       },
       cb,
     );

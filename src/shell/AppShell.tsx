@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { CopilotPill } from './CopilotPill';
 import { Brain, Compass, History, Leaf, Plug, Sparkles, type LucideIcon } from 'lucide-react';
 
 const TABS: { to: string; label: string; Icon: LucideIcon }[] = [
@@ -10,7 +11,10 @@ const TABS: { to: string; label: string; Icon: LucideIcon }[] = [
 ];
 
 export function AppShell() {
-  const section = useLocation().pathname.split('/')[1] || 'agent';
+  const { pathname } = useLocation();
+  const section = pathname.split('/')[1] || 'agent';
+  // Inside a chat the tabs fold into the draggable pill.
+  const inChat = /^\/agent\/(?!project$)[^/]+$/.test(pathname);
   return (
     <div className="flex h-full flex-col bg-bg text-fg lg:flex-row">
       {/* Desktop rail */}
@@ -41,10 +45,12 @@ export function AppShell() {
         <Outlet />
       </main>
 
+      {inChat && <CopilotPill tabs={TABS} />}
+
       {/* Mobile bottom nav */}
       <nav
         aria-label="Primary"
-        className="grid shrink-0 grid-cols-5 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className={`${inChat ? 'hidden' : 'grid'} shrink-0 grid-cols-5 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden`}
       >
         {TABS.map(({ to, label, Icon }) => (
           <NavLink
