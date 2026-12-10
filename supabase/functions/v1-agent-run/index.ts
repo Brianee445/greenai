@@ -25,7 +25,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.74.0';
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const NVIDIA_API_KEY = Deno.env.get('NVIDIA_API_KEY') ?? '';
 const NVIDIA_BASE_URL = (Deno.env.get('NVIDIA_BASE_URL') ?? 'https://integrate.api.nvidia.com/v1').replace(/\/$/, '');
-const NVIDIA_MODEL = Deno.env.get('NVIDIA_MODEL') ?? 'nvidia/nemotron-3-super-120b-a12b';
+const NVIDIA_MODEL = Deno.env.get('NVIDIA_MODEL') ?? 'nvidia/nemotron-3.5-lightning-30b-a3b';
 const NVIDIA_VISION_MODEL = Deno.env.get('NVIDIA_VISION_MODEL') ?? '';
 const NVIDIA_THINKING = (Deno.env.get('NVIDIA_THINKING') ?? 'off').toLowerCase() === 'on';
 const TAVILY_API_KEY = Deno.env.get('TAVILY_API_KEY') ?? '';
