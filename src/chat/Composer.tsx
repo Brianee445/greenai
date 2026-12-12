@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowUp, Globe, Image as ImageIcon, Mic, MoreVertical, Palette, Plug, Plus, Square, Zap } from 'lucide-react';
 import { readEnabledTools, writeEnabledTools } from '../connectors/catalog';
 import { updateSettings, useSettings } from '../settings/settings';
@@ -78,14 +79,14 @@ function OptionsMenu() {
           </div>
 
           <div className="mt-1 border-t border-line pt-1">
-            <div className={`${row} cursor-default opacity-60 hover:bg-transparent`}>
+            <Link to="/connect?tab=design" className={row}>
               <Palette className="h-4 w-4" /> <span className="flex-1">Design systems</span>
-              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">Soon</span>
-            </div>
-            <div className={`${row} cursor-default opacity-60 hover:bg-transparent`}>
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">{settings.design ? 'On' : 'Off'}</span>
+            </Link>
+            <Link to="/connect?tab=plugins" className={row}>
               <Plug className="h-4 w-4" /> <span className="flex-1">Plugins</span>
-              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">Soon</span>
-            </div>
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">{settings.plugins.length + settings.customPlugins.filter((p) => p.on).length || 'Off'}</span>
+            </Link>
           </div>
         </div>
       )}

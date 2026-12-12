@@ -20,6 +20,9 @@ export interface AgentRequest {
   memory?: boolean;
   mode?: 'companion' | 'humanize';
   context?: { project?: string };
+  plugins?: string[];
+  customPlugins?: { name: string; instructions: string }[];
+  design?: { id?: string; custom?: { name: string; primary: string; font: string; radius: string; notes: string } };
 }
 
 /** Streams the agent run. Resolves when the server closes the stream. */

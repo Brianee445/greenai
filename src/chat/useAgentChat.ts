@@ -176,7 +176,18 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
 
   const replaceMessage = (m: ChatMessage) => setMessages((prev) => prev.map((x) => (x.id === m.id ? m : x)));
 
-  /** Stream one request into the agent message `base`. */
+  /** Plugins and design system the user switched on. */
+function styleFields(): Pick<AgentRequest, 'plugins' | 'customPlugins' | 'design'> {
+  const s = getSettings();
+  const custom = s.customPlugins.filter((p) => p.on && p.instructions.trim());
+  return {
+    plugins: s.plugins.length ? s.plugins : undefined,
+    customPlugins: custom.length ? custom.map((p) => ({ name: p.name, instructions: p.instructions })) : undefined,
+    design: s.design === 'custom' && s.customDesign.name ? { custom: s.customDesign } : s.design ? { id: s.design } : undefined,
+  };
+}
+
+/** Stream one request into the agent message `base`. */
   const runInto = useCallback(
     async (base: ChatMessage, body: AgentRequest) => {
       abortRef.current?.abort();
@@ -188,7 +199,7 @@ export function useAgentChat(routeThreadId: string | undefined, onThreadCreated:
 
       try {
         await streamAgent(
-          { ...body, tools: readEnabledTools(), model: getSettings().model, memory: getSettings().memory, mode: modeRef.current || undefined },
+          { ...body, tools: readEnabledTools(), model: getSettings().model, memory: getSettings().memory, mode: modeRef.current || undefined, ...styleFields() },
           (e) => {
             if (ctrl.signal.aborted) return;
             cur = applyEvent(cur, e);

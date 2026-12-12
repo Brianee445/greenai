@@ -108,3 +108,12 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 - Bottom tabs removed; the draggable pill appears on every page (Agent, Explore, Chats, Artifacts, Connect, Memory).
 - Glowing animated ring on the composer; animated Green card while an artifact is being written.
 - Redeploy `v1-agent-run`.
+
+## Identity lock, longer answers, real documents, connectors batch
+
+- Identity: prompt rewritten (name only for the creator, lead engineer Ede Wesley when asked, no university or personal details). Direct "who built you / what model are you" questions get a fixed answer with no model call. A streaming filter rewrites any sentence where the model claims to be, or to be built by, a named model or vendor (skips code, fences and artifacts).
+- Answers: prompt now asks for full, well-explained answers (about 150-400 words for explanations), short for small talk.
+- Documents: new engine in `src/chat/doc/` (front matter, letterhead left/center/band, `::: right|center|justify`, `\newpage`, nested lists, tables). Same parser drives the preview, the print/PDF page and a real `.docx` (letterhead on page 1, slim header after, page X of Y, native lists and tables). PDF still uses the browser print dialog (Save as PDF).
+- Connectors: Telegram (bot token, link chat, approved messages are really delivered to your own chat), Zotero (search + APA), Mood Tracker. New function `v1-connectors`, migration `00020_connectors_plugins.sql`. Tokens stay server side.
+- Plugins (6 built-in + 3 custom) and Design systems (5 presets + custom): Connect screen now has Connectors / Plugins / Design tabs; the composer menu links to them.
+- Deploy: run migration 00020, deploy `v1-connectors`, redeploy `v1-agent-run`.

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Code2, Copy, Download, Eye, Play, X } from 'lucide-react';
 import type { Artifact } from './artifacts';
 import { CodeView } from './CodeView';
-import { Markdown } from './Markdown';
+import { DocView } from './doc/DocView';
 import { downloadArtifact, downloadAsHtml, downloadAsWord, jsRunnerDoc, printAsPdf } from './download';
 
 const FRAME_SANDBOX = 'allow-scripts allow-modals allow-forms allow-popups allow-pointer-lock';
@@ -98,7 +98,7 @@ export function ArtifactPanel({ artifact, onClose, extra }: { artifact: Artifact
                 <div className="absolute right-0 z-10 mt-1 w-52 rounded-xl border border-line bg-surface p-1 shadow-xl animate-popIn">
                   {[
                     ['PDF (print dialog)', () => printAsPdf(artifact)],
-                    ['Word (.doc)', () => downloadAsWord(artifact)],
+                    ['Word (.docx)', () => downloadAsWord(artifact)],
                     ['Markdown (.md)', () => downloadArtifact(artifact)],
                     ['Web page (.html)', () => downloadAsHtml(artifact)],
                   ].map(([label, fn]) => (
@@ -123,7 +123,7 @@ export function ArtifactPanel({ artifact, onClose, extra }: { artifact: Artifact
         ) : artifact.type === 'markdown' ? (
           <div className="h-full overflow-y-auto rounded-xl bg-neutral-200/70 p-2 sm:p-4 dark:bg-neutral-800/60">
             <article className="mx-auto min-h-full max-w-[820px] rounded-lg bg-white px-6 py-8 shadow-xl shadow-black/20 sm:px-12 sm:py-12">
-              <Markdown text={artifact.content} variant="doc" />
+              <DocView text={artifact.content} title={artifact.title} />
             </article>
           </div>
         ) : (

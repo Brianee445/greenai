@@ -5,10 +5,23 @@ export interface Settings {
   model: 'smart' | 'fast';
   /** let the agent read and save Memory when asked */
   memory: boolean;
+  /** built-in plugin ids that are switched on */
+  plugins: string[];
+  customPlugins: { id: string; name: string; instructions: string; on: boolean }[];
+  /** active design system: a preset id or 'custom' */
+  design: string;
+  customDesign: { name: string; primary: string; font: string; radius: string; notes: string };
 }
 
 const KEY = 'greenai-settings-v2';
-const DEFAULTS: Settings = { model: 'smart', memory: true };
+const DEFAULTS: Settings = {
+  model: 'smart',
+  memory: true,
+  plugins: [],
+  customPlugins: [],
+  design: '',
+  customDesign: { name: '', primary: '#15803d', font: '', radius: '', notes: '' },
+};
 let cache: Settings | null = null;
 const listeners = new Set<() => void>();
 
