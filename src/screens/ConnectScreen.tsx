@@ -64,18 +64,25 @@ function ConnectorsTab() {
   const [zid, setZid] = useState('');
   const [zkey, setZkey] = useState('');
 
+  useEffect(() => {
+    if (!msg) return;
+    const t = window.setTimeout(() => setMsg(''), 5000);
+    return () => window.clearTimeout(t);
+  }, [msg]);
+
   const refresh = () => connectionStatus().then(setConn).catch(() => undefined);
   useEffect(() => {
     void refresh();
   }, []);
 
-  const run = async (fn: () => Promise<unknown>, done?: () => void) => {
+  const run = async (fn: () => Promise<unknown>, done?: () => void, ok = '') => {
     setBusy(true);
     setMsg('');
     try {
       await fn();
       await refresh();
       done?.();
+      if (ok) setMsg(ok);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
@@ -130,7 +137,7 @@ function ConnectorsTab() {
                     <>
                       <p className="text-muted">Open @BotFather in Telegram, send /newbot, then paste the bot token here. The token is stored on the server only.</p>
                       <input className={input} placeholder="Bot token" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
-                      <button className={btn} disabled={busy || !token} onClick={() => void run(() => connectTelegram(token), () => { setToken(''); })}>Connect bot</button>
+                      <button className={btn} disabled={busy || !token} onClick={() => void run(() => connectTelegram(token), () => { setToken(''); }, 'Bot connected. Now message it in Telegram, then tap Link my chat.')}>Connect bot</button>
                     </>
                   ) : (
                     <>
@@ -140,7 +147,7 @@ function ConnectorsTab() {
                           : `Send any message to ${info.label} in Telegram, then tap Link so the agent knows where to deliver.`}
                       </p>
                       <div className="flex gap-2">
-                        <button className={btn} disabled={busy} onClick={() => void run(linkTelegram)}>{info.linked ? 'Re-link' : 'Link my chat'}</button>
+                        <button className={btn} disabled={busy} onClick={() => void run(linkTelegram, undefined, 'Linked. Telegram messages from the agent will now arrive in your chat.')}>{busy ? 'Checking...' : info.linked ? 'Re-link' : 'Link my chat'}</button>
                         <button className={ghost} disabled={busy} onClick={() => void run(() => disconnect('telegram'), () => setOpen(''))}>Disconnect</button>
                       </div>
                     </>
@@ -155,7 +162,7 @@ function ConnectorsTab() {
                       <p className="text-muted">In zotero.org, open Settings then Feeds/API. Copy your numeric user ID and create a key with read access to your library.</p>
                       <input className={input} placeholder="User ID (numbers)" inputMode="numeric" value={zid} onChange={(e) => setZid(e.target.value)} />
                       <input className={input} placeholder="API key" value={zkey} onChange={(e) => setZkey(e.target.value)} autoComplete="off" />
-                      <button className={btn} disabled={busy || !zid || !zkey} onClick={() => void run(() => connectZotero(zid, zkey), () => { setZkey(''); setOpen(''); })}>Connect Zotero</button>
+                      <button className={btn} disabled={busy || !zid || !zkey} onClick={() => void run(() => connectZotero(zid, zkey), () => { setZkey(''); setOpen(''); }, 'Zotero connected.')}>Connect Zotero</button>
                     </>
                   ) : (
                     <>
@@ -176,7 +183,7 @@ function ConnectorsTab() {
           );
         })}
       </ul>
-      {msg && <p role="status" className="mt-4 rounded-2xl border border-line bg-surface p-4 text-sm">{msg}</p>}
+      {msg && <p role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-2xl border border-line bg-surface p-4 text-sm shadow-2xl lg:bottom-8">{msg}</p>}
     </>
   );
 }

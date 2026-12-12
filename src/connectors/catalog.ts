@@ -20,7 +20,7 @@ export const CONNECTORS: ConnectorDef[] = [
   { id: 'google-drive', name: 'Google Drive and Docs', description: 'Read and continue project', icon: FolderOpen, tone: 'bg-amber-500/15 text-amber-500', kind: 'oauth' },
   { id: 'pdf', name: 'PDF Reader', description: 'Read uploaded files', icon: FileText, tone: 'bg-rose-500/15 text-rose-500', kind: 'builtin' },
   { id: 'search', name: 'Web and Scholar search', description: 'Papers and current info', icon: Globe, tone: 'bg-sky-500/15 text-sky-500', kind: 'builtin' },
-  { id: 'telegram', name: 'Telegram', description: 'Send replies to your own Telegram', icon: Send, tone: 'bg-blue-500/15 text-blue-500', kind: 'account' },
+  { id: 'telegram', name: 'Telegram', description: 'Send replies to your own Telegram', icon: Send, tone: 'bg-blue-500/15 text-blue-500', kind: 'oauth' },
   { id: 'calendar', name: 'Calendar', description: 'Meeting and defense reminders', icon: CalendarDays, tone: 'bg-blue-500/15 text-blue-400', kind: 'oauth' },
   { id: 'notion', name: 'Notion', description: 'Organise project notes', icon: StickyNote, tone: 'bg-zinc-500/20 text-fg', kind: 'oauth' },
   { id: 'zotero', name: 'Zotero', description: 'Search your library, APA references', icon: BookOpen, tone: 'bg-red-500/15 text-red-500', kind: 'account' },

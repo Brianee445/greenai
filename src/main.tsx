@@ -7,7 +7,6 @@ import { SubscriptionProvider } from './subscriptions/providers/SubscriptionProv
 import { PublicRoute } from './auth/middleware/PublicRoute';
 import { AdminRoute } from './admin/components/AdminRoute';
 import { AdminLayout } from './admin/components/AdminLayout';
-import { NotImplemented } from './admin/components/NotImplemented';
 import { ErrorBoundary } from './admin/components/ErrorBoundary';
 import { AdminLoginPage } from './admin/pages/AdminLoginPage';
 import { LoginPage } from './auth/pages/LoginPage';
@@ -23,6 +22,11 @@ import { PaymentsPage } from './admin/pages/PaymentsPage';
 import { RevenuePage } from './admin/pages/RevenuePage';
 import { SubscriptionsPage } from './admin/pages/SubscriptionsPage';
 import { SubscriptionDetailPage } from './admin/pages/SubscriptionDetailPage';
+import { PromptsPage } from './admin/pages/PromptsPage';
+import { FilesPage } from './admin/pages/FilesPage';
+import { FeatureFlagsPage } from './admin/pages/FeatureFlagsPage';
+import { AuditLogsPage } from './admin/pages/AuditLogsPage';
+import { SystemHealthPage } from './admin/pages/SystemHealthPage';
 import { UsagePage } from './admin/pages/UsagePage';
 import { ConversationsPage } from './admin/pages/ConversationsPage';
 import { ConversationDetailPage } from './admin/pages/ConversationDetailPage';
@@ -91,11 +95,11 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="usage" element={<UsagePage />} />
                 <Route path="conversations" element={<ConversationsPage />} />
                 <Route path="conversations/:id" element={<ConversationDetailPage />} />
-                <Route path="prompts" element={<NotImplemented name="Prompt Analytics" phase="14" />} />
-                <Route path="files" element={<NotImplemented name="File Analytics" phase="14" />} />
-                <Route path="features" element={<NotImplemented name="Feature Flags" phase="10" />} />
-                <Route path="audit" element={<NotImplemented name="Audit Logs" phase="11" />} />
-                <Route path="health" element={<NotImplemented name="System Health" phase="13" />} />
+                <Route path="prompts" element={<PromptsPage />} />
+                <Route path="files" element={<FilesPage />} />
+                <Route path="features" element={<FeatureFlagsPage />} />
+                <Route path="audit" element={<AuditLogsPage />} />
+                <Route path="health" element={<SystemHealthPage />} />
                 <Route path="*" element={<Navigate to="/ops/dashboard" replace />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

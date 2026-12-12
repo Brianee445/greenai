@@ -117,3 +117,13 @@ NOT built or type-checked in the sandbox (no network for npm). Run `npm install 
 - Connectors: Telegram (bot token, link chat, approved messages are really delivered to your own chat), Zotero (search + APA), Mood Tracker. New function `v1-connectors`, migration `00020_connectors_plugins.sql`. Tokens stay server side.
 - Plugins (6 built-in + 3 custom) and Design systems (5 presets + custom): Connect screen now has Connectors / Plugins / Design tabs; the composer menu links to them.
 - Deploy: run migration 00020, deploy `v1-connectors`, redeploy `v1-agent-run`.
+
+## Security pass and the full admin console
+
+- Admin layout fixed: the console is its own fixed-height scroll area (the page body no longer has to scroll).
+- New admin pages: Feature flags (kill switches enforced by the agent), Audit logs (+ security events), System health (DB latency, secrets set/missing, runs, error rate, provider split, recent errors), Prompts (analytics + operator notes appended to the agent prompt), Files.
+- Agent: refuses banned/suspended accounts, 20 runs/min burst limit, maintenance mode and tool kill switches, untrusted-content rule, provider recorded per run.
+- Admin passcode lockout (5 failures per 15 min per address) and sign-in events.
+- Telegram is back to "Soon" in the UI; Zotero and Mood stay live.
+- vercel.json security headers; SECURITY.md checklist.
+- Deploy: run migration 00021, deploy the 5 new `v1-admin-*` functions, `_shared/admin.ts` users and `v1-agent-run`, then the frontend.

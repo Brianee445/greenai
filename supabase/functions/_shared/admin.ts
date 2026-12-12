@@ -128,7 +128,24 @@ export async function requireAdmin(
 
   // Passcode access: anyone signed in who sends the current ADMIN_PASSCODE (a Supabase secret)
   // gets full admin. Change the secret and every passcode holder loses access.
-  const passOk = passcodeMatches(req.headers.get('x-admin-passcode'));
+  const givenPass = req.headers.get('x-admin-passcode');
+  const passOk = passcodeMatches(givenPass);
+  if (givenPass && profile?.role !== 'admin' && profile?.role !== 'super_admin') {
+    // Brute-force guard: 5 wrong passcodes from one address in 15 minutes locks that address out.
+    const since = new Date(Date.now() - 15 * 60_000).toISOString();
+    const { count } = await supabase
+      .from('security_events')
+      .select('id', { count: 'exact', head: true })
+      .eq('kind', 'admin_passcode_fail')
+      .eq('ip_address', ip ?? 'unknown')
+      .gte('created_at', since);
+    if ((count ?? 0) >= 5) throw new AuthError('Too many failed attempts. Try again in 15 minutes.', 429);
+    if (!passOk) {
+      await supabase.from('security_events').insert({ kind: 'admin_passcode_fail', ip_address: ip ?? 'unknown', user_id: user.id, detail: { ua: userAgent } });
+    } else if (endpoint.endsWith('/v1-admin-check')) {
+      await supabase.from('security_events').insert({ kind: 'admin_login', ip_address: ip ?? 'unknown', user_id: user.id, detail: { ua: userAgent } });
+    }
+  }
   if (passOk) {
     if (profile?.suspended_at || profile?.deleted_at) throw new AuthError('Not authorized', 403);
     profile = {
